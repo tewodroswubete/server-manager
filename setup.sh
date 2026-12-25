@@ -58,26 +58,77 @@ ADMIN_PASS=${ADMIN_PASS}
 EOF
 
 echo ""
+
+# ── Progress bar helper ─────────────────────────────────────
+progress_bar() {
+    local pct=$1 label=$2
+    local filled=$(( pct / 5 ))
+    local empty=$(( 20 - filled ))
+    local bar=""
+    for ((i=0; i<filled; i++)); do bar+="█"; done
+    for ((i=0; i<empty; i++)); do bar+="░"; done
+    printf "\r  ${YELLOW}[%s] %3d%%${NC}  %s          " "$bar" "$pct" "$label"
+}
+
+# ── Build Docker image with live step progress ──────────────
 echo -e "${YELLOW}  Building Docker image...${NC}"
-docker compose build --quiet
+echo ""
 
-echo -e "${YELLOW}  Starting service...${NC}"
-docker compose up -d
+# Count buildable steps in Dockerfile for percentage calc
+TOTAL=$(grep -cE "^(FROM|RUN|COPY|WORKDIR|EXPOSE)" Dockerfile 2>/dev/null || echo 7)
+step=0
 
-# ── Health check ────────────────────────────────────────────
-echo -e "${YELLOW}  Waiting for service to be ready...${NC}"
+# Stream build output, parse step lines, show progress bar
+while IFS= read -r line; do
+    # Match lines like "#4 [2/5] RUN apt-get ..."
+    if echo "$line" | grep -qE "^\#[0-9]+ \[[0-9]+/[0-9]+\]"; then
+        step=$(( step + 1 ))
+        pct=$(( step * 100 / TOTAL ))
+        [ $pct -gt 95 ] && pct=95
+        desc=$(echo "$line" | sed 's/^#[0-9]* //' | cut -c1-45)
+        progress_bar "$pct" "$desc"
+    # Show pip install sub-steps so it doesn't look frozen
+    elif echo "$line" | grep -qiE "^#[0-9]+ [0-9]+\.[0-9]+ (Collecting|Installing|Downloading)"; then
+        pkg=$(echo "$line" | grep -oiE "(Collecting|Installing|Downloading) [a-zA-Z0-9_-]+" | head -1)
+        printf "\r  ${YELLOW}[████████████████░░░░]  %s...          ${NC}" "$pkg"
+    # Catch errors immediately
+    elif echo "$line" | grep -qiE "^error|failed to|exit code"; then
+        echo ""
+        echo -e "${RED}  ✗ $line${NC}"
+    fi
+done < <(docker compose build --progress=plain 2>&1)
+
+progress_bar 100 "Image ready"
+echo ""
+echo -e "${GREEN}  ✓ Build complete${NC}"
+echo ""
+
+# ── Start service ───────────────────────────────────────────
+printf "  ${YELLOW}Starting service...${NC}"
+docker compose up -d >/dev/null 2>&1
+echo -e "\r${GREEN}  ✓ Container started   ${NC}"
+
+# ── Health check with live countdown ───────────────────────
+echo ""
 READY=0
 for i in $(seq 1 30); do
+    pct=$(( i * 100 / 30 ))
+    filled=$(( pct / 5 ))
+    bar=""; for ((j=0;j<filled;j++)); do bar+="█"; done
+    empty=""; for ((j=filled;j<20;j++)); do empty+="░"; done
+    printf "\r  ${CYAN}[%s%s] Waiting for service to be ready... (%ds)${NC}   " "$bar" "$empty" $(( (30 - i) * 2 ))
     if curl -sf "http://localhost:${PORT}/api/health" >/dev/null 2>&1; then
         READY=1; break
     fi
     sleep 2
 done
+echo ""
 
 if [ "$READY" -eq 0 ]; then
-    echo -e "${RED}  Service did not start in time. Check logs with: docker logs server_manager${NC}"
+    echo -e "${RED}  ✗ Service did not start. Check logs: docker logs server_manager${NC}"
     exit 1
 fi
+echo -e "${GREEN}  ✓ Service is ready${NC}"
 
 # ── Get server IP ───────────────────────────────────────────
 SERVER_IP=$(curl -s --max-time 5 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
