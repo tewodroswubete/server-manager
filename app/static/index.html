@@ -642,6 +642,56 @@
 
       <!-- SETTINGS -->
       <div x-show="page==='settings'">
+        <!-- System Version & Update -->
+        <div class="bg-white rounded-xl shadow-sm p-5 md:p-6 mb-6">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 class="font-semibold text-gray-800 text-base mb-1">🚀 System</h3>
+              <div class="flex items-center gap-3 flex-wrap">
+                <span class="text-xs font-mono bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-full px-3 py-1">
+                  v<span x-text="systemVersion || '…'"></span>
+                </span>
+                <span class="text-xs text-gray-400" x-text="systemCommit ? 'commit ' + systemCommit : ''"></span>
+                <span x-show="systemUpdateAvailable"
+                  class="text-xs font-semibold bg-green-50 text-green-700 border border-green-200 rounded-full px-3 py-1 animate-pulse">
+                  🔄 Update available
+                </span>
+                <span x-show="systemUpToDate"
+                  class="text-xs text-gray-400">✅ Up to date</span>
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <button @click="checkSystemUpdate()" :disabled="systemChecking"
+                class="flex items-center gap-1.5 text-sm border border-gray-300 hover:border-blue-400 text-gray-600 hover:text-blue-600 px-4 py-2 rounded-lg transition-colors disabled:opacity-50">
+                <svg :class="systemChecking ? 'animate-spin' : ''" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                <span x-text="systemChecking ? 'Checking…' : 'Check'"></span>
+              </button>
+              <button @click="runSystemUpdate()" :disabled="systemUpdating"
+                class="flex items-center gap-1.5 text-sm bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-medium px-4 py-2 rounded-lg transition-colors">
+                <svg x-show="systemUpdating" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+                </svg>
+                <svg x-show="!systemUpdating" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                </svg>
+                <span x-text="systemUpdating ? 'Updating…' : 'Update'"></span>
+              </button>
+            </div>
+          </div>
+          <!-- Update progress message -->
+          <div x-show="systemUpdateMsg" class="mt-3 p-3 rounded-lg text-sm"
+               :class="systemUpdateOk ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-red-50 text-red-700 border border-red-200'"
+               x-text="systemUpdateMsg"></div>
+          <!-- Reconnecting indicator -->
+          <div x-show="systemReconnecting" class="mt-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-700">
+            ⏳ Server is restarting… reconnecting
+            <span x-text="'(' + systemReconnectCountdown + 's)'"></span>
+          </div>
+        </div>
+
         <!-- Server Identity -->
         <div class="bg-white rounded-xl shadow-sm p-5 md:p-6 mb-6">
           <h3 class="font-semibold text-gray-800 text-base mb-4">🖥️ Server Identity</h3>
@@ -1210,6 +1260,16 @@ function app() {
     serverLiveSource: null,
     serverName: '',
     adminUsername: '',
+    systemVersion: '',
+    systemCommit: '',
+    systemUpdateAvailable: false,
+    systemUpToDate: false,
+    systemChecking: false,
+    systemUpdating: false,
+    systemUpdateMsg: '',
+    systemUpdateOk: true,
+    systemReconnecting: false,
+    systemReconnectCountdown: 0,
     profileForm: { newUsername: '', currentPass: '', newPassword: '', confirmPassword: '' },
     profileMsg: '',
     profileMsgOk: true,
@@ -1349,10 +1409,60 @@ function app() {
     },
 
     async loadSettings() {
-      const data = await this.api('GET', '/api/settings');
-      if (data) {
-        this.settingsForm = { ...data };
-        this.serverName = data.server_name || '';
+      const [data, sysInfo] = await Promise.all([
+        this.api('GET', '/api/settings'),
+        this.api('GET', '/api/system/info'),
+      ]);
+      if (data) { this.settingsForm = { ...data }; this.serverName = data.server_name || ''; }
+      if (sysInfo) { this._applySystemInfo(sysInfo); }
+    },
+
+    _applySystemInfo(info) {
+      this.systemVersion = info.version || '';
+      this.systemCommit = info.commit || '';
+      this.systemUpdateAvailable = !!info.update_available;
+      this.systemUpToDate = !info.update_available && !!info.commit;
+    },
+
+    async checkSystemUpdate() {
+      this.systemChecking = true;
+      this.systemUpToDate = false;
+      this.systemUpdateAvailable = false;
+      const info = await this.api('GET', '/api/system/info');
+      if (info) this._applySystemInfo(info);
+      this.systemChecking = false;
+    },
+
+    async runSystemUpdate() {
+      if (!confirm('Update the system now? The server will restart in ~15 seconds.')) return;
+      this.systemUpdating = true;
+      this.systemUpdateMsg = '';
+      const r = await this.api('POST', '/api/system/update');
+      if (r && r.ok) {
+        this.systemUpdateOk = true;
+        this.systemUpdateMsg = r.message;
+        this.systemUpdating = false;
+        // Poll for server coming back up
+        await new Promise(res => setTimeout(res, 5000));
+        this.systemReconnecting = true;
+        this.systemReconnectCountdown = 30;
+        const timer = setInterval(() => {
+          this.systemReconnectCountdown = Math.max(0, this.systemReconnectCountdown - 1);
+        }, 1000);
+        for (let i = 0; i < 20; i++) {
+          await new Promise(res => setTimeout(res, 2000));
+          try {
+            const h = await fetch('/api/health');
+            if (h.ok) { clearInterval(timer); window.location.reload(); return; }
+          } catch(e) {}
+        }
+        clearInterval(timer);
+        this.systemReconnecting = false;
+        this.systemUpdateMsg = '⚠️ Could not reconnect. Refresh manually.';
+      } else {
+        this.systemUpdating = false;
+        this.systemUpdateOk = false;
+        this.systemUpdateMsg = '❌ Update failed. Check server logs.';
       }
     },
 

@@ -15,5 +15,6 @@ services:
       - ./app/static:/app/app/static
       - /var/log:/host/var/log:ro
       - /root/.ssh:/host/.ssh
+      - ./:/host/repo
 volumes:
   server_manager_data:
