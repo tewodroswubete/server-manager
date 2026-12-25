@@ -1000,43 +1000,95 @@
           <div class="flex flex-col gap-3">
             <template x-for="k in sshKeys" :key="k.id">
               <div class="border rounded-xl p-4 transition-all"
-                   :class="k.enabled ? 'border-gray-200 bg-gray-50' : 'border-orange-200 bg-orange-50 opacity-70'">
-                <div class="flex items-start justify-between gap-3">
-                  <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-2 mb-1 flex-wrap">
-                      <span class="text-xs font-semibold bg-indigo-100 text-indigo-700 rounded px-1.5 py-0.5" x-text="k.type"></span>
-                      <span class="text-sm font-medium text-gray-800 truncate" x-text="k.comment || '(no label)'"></span>
-                      <span class="text-xs rounded-full px-2 py-0.5 font-medium"
-                            :class="k.enabled ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'"
-                            x-text="k.enabled ? 'Active' : 'Disabled'"></span>
-                    </div>
-                    <code class="text-xs text-gray-500 font-mono break-all" x-text="k.key_preview"></code>
+                   :class="k.enabled ? 'border-gray-200 bg-gray-50' : 'border-orange-200 bg-orange-50 opacity-75'">
+
+                <!-- Top row: type + label + status + action icons -->
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                    <span class="text-xs font-semibold bg-indigo-100 text-indigo-700 rounded px-1.5 py-0.5 shrink-0" x-text="k.type"></span>
+                    <span class="text-sm font-medium text-gray-800 truncate" x-text="k.comment || '(no label)'"></span>
+                    <span class="text-xs rounded-full px-2 py-0.5 font-medium shrink-0"
+                          :class="k.enabled ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'"
+                          x-text="k.enabled ? 'Active' : 'Disabled'"></span>
                   </div>
-                  <div class="flex items-center gap-2 shrink-0">
-                    <!-- Toggle block/unblock -->
+
+                  <!-- Icon buttons -->
+                  <div class="flex items-center gap-1 shrink-0">
+                    <!-- Show / Hide key -->
+                    <button @click="sshKeyVisible = {...sshKeyVisible, [k.id]: !sshKeyVisible[k.id]}"
+                      :title="sshKeyVisible[k.id] ? 'Hide key' : 'Show full key'"
+                      class="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors">
+                      <!-- eye-off when visible -->
+                      <svg x-show="sshKeyVisible[k.id]" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                      </svg>
+                      <!-- eye when hidden -->
+                      <svg x-show="!sshKeyVisible[k.id]" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                      </svg>
+                    </button>
+
+                    <!-- Copy key -->
+                    <button @click="copySshKey(k)"
+                      :title="sshKeyCopied[k.id] ? 'Copied!' : 'Copy full key'"
+                      class="p-1.5 rounded-lg transition-colors"
+                      :class="sshKeyCopied[k.id] ? 'text-green-600 bg-green-50' : 'text-gray-400 hover:text-green-600 hover:bg-green-50'">
+                      <!-- checkmark when copied -->
+                      <svg x-show="sshKeyCopied[k.id]" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                      </svg>
+                      <!-- clipboard when not copied -->
+                      <svg x-show="!sshKeyCopied[k.id]" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/>
+                      </svg>
+                    </button>
+
+                    <!-- Block / Unblock -->
                     <button @click="toggleSshKey(k.id)"
                       :title="k.enabled ? 'Block access' : 'Allow access'"
                       :disabled="sshKeyActionId === k.id"
-                      class="flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-lg border transition-colors disabled:opacity-50"
-                      :class="k.enabled ? 'border-orange-300 text-orange-600 hover:bg-orange-50' : 'border-green-300 text-green-600 hover:bg-green-50'">
-                      <svg x-show="sshKeyActionId === k.id" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                      class="p-1.5 rounded-lg transition-colors disabled:opacity-40"
+                      :class="k.enabled ? 'text-gray-400 hover:text-orange-500 hover:bg-orange-50' : 'text-orange-500 hover:text-green-600 hover:bg-green-50'">
+                      <svg x-show="sshKeyActionId === k.id" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
                       </svg>
-                      <span x-text="k.enabled ? 'Block' : 'Unblock'"></span>
+                      <!-- locked when active (click to block) -->
+                      <svg x-show="sshKeyActionId !== k.id && k.enabled" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                      </svg>
+                      <!-- unlocked when disabled (click to allow) -->
+                      <svg x-show="sshKeyActionId !== k.id && !k.enabled" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"/>
+                      </svg>
                     </button>
+
                     <!-- Remove -->
                     <button @click="removeSshKey(k.id)"
                       title="Remove key"
                       :disabled="sshKeyActionId === k.id"
-                      class="flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-lg border border-red-300 text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50">
-                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      class="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors disabled:opacity-40">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                       </svg>
-                      Remove
                     </button>
                   </div>
                 </div>
+
+                <!-- Key display -->
+                <div class="mt-2">
+                  <!-- Hidden: show preview -->
+                  <div x-show="!sshKeyVisible[k.id]" class="flex items-center gap-2">
+                    <code class="text-xs text-gray-400 font-mono" x-text="k.key_preview"></code>
+                    <span class="text-xs text-gray-400 italic">— click 👁 to reveal</span>
+                  </div>
+                  <!-- Revealed: show full key with copy highlight -->
+                  <div x-show="sshKeyVisible[k.id]" class="relative">
+                    <code class="block text-xs font-mono break-all bg-gray-100 border border-gray-200 rounded-lg px-3 py-2 pr-8 text-gray-700 leading-relaxed" x-text="k.full_key"></code>
+                  </div>
+                </div>
+
               </div>
             </template>
           </div>
@@ -1103,6 +1155,8 @@ function app() {
     sshKeyActionId: null,
     sshKeyMsg: '',
     sshKeyMsgOk: true,
+    sshKeyVisible: {},
+    sshKeyCopied: {},
 
     async init() {
       if (this.token) {
@@ -1434,6 +1488,32 @@ function app() {
         this.sshKeyMsgOk = false;
       }
       setTimeout(() => { this.sshKeyMsg = ''; }, 4000);
+    },
+
+    async copySshKey(k) {
+      try {
+        await navigator.clipboard.writeText(k.full_key);
+        this.sshKeyCopied = { ...this.sshKeyCopied, [k.id]: true };
+        setTimeout(() => {
+          const c = { ...this.sshKeyCopied };
+          delete c[k.id];
+          this.sshKeyCopied = c;
+        }, 2000);
+      } catch(e) {
+        // fallback for HTTP (non-secure context)
+        const ta = document.createElement('textarea');
+        ta.value = k.full_key;
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        this.sshKeyCopied = { ...this.sshKeyCopied, [k.id]: true };
+        setTimeout(() => {
+          const c = { ...this.sshKeyCopied };
+          delete c[k.id];
+          this.sshKeyCopied = c;
+        }, 2000);
+      }
     },
 
     async toggleSshKey(id) {
