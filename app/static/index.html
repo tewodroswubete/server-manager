@@ -1434,7 +1434,7 @@ function app() {
     },
 
     async runSystemUpdate() {
-      if (!confirm('Update the system now? The server will restart in ~15 seconds.')) return;
+      if (!confirm('Update the system now? The server will restart in ~20 seconds.')) return;
       this.systemUpdating = true;
       this.systemUpdateMsg = '';
       const r = await this.api('POST', '/api/system/update');
@@ -1442,14 +1442,15 @@ function app() {
         this.systemUpdateOk = true;
         this.systemUpdateMsg = r.message;
         this.systemUpdating = false;
-        // Poll for server coming back up
-        await new Promise(res => setTimeout(res, 5000));
+        // Wait for git pull + container stop, then poll until back up
+        await new Promise(res => setTimeout(res, 10000));
         this.systemReconnecting = true;
-        this.systemReconnectCountdown = 30;
+        const MAX_WAIT = 90;
+        this.systemReconnectCountdown = MAX_WAIT;
         const timer = setInterval(() => {
           this.systemReconnectCountdown = Math.max(0, this.systemReconnectCountdown - 1);
         }, 1000);
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; i < 45; i++) {
           await new Promise(res => setTimeout(res, 2000));
           try {
             const h = await fetch('/api/health');
@@ -1458,7 +1459,7 @@ function app() {
         }
         clearInterval(timer);
         this.systemReconnecting = false;
-        this.systemUpdateMsg = '⚠️ Could not reconnect. Refresh manually.';
+        this.systemUpdateMsg = '⚠️ Could not reconnect. Please refresh the page manually.';
       } else {
         this.systemUpdating = false;
         this.systemUpdateOk = false;

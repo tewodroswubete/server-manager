@@ -12,9 +12,9 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - server_manager_data:/data
-      - ./app/static:/app/app/static
+      - ./app:/app/app
+      - ./:/host/repo
       - /var/log:/host/var/log:ro
       - /root/.ssh:/host/.ssh
-      - ./:/host/repo
 volumes:
   server_manager_data:
