@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from app.database import init_db, SessionLocal, Setting
 from app.bot_manager import bot_manager
 from app.monitor import monitor_loop
-from app.routers import auth, users, settings, containers, audit, servers
+from app.routers import auth, users, settings, containers, audit, servers, server_logs
 
 logging.basicConfig(level=logging.INFO)
 
@@ -33,6 +33,7 @@ app.include_router(settings.router)
 app.include_router(containers.router)
 app.include_router(audit.router)
 app.include_router(servers.router)
+app.include_router(server_logs.router)
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 

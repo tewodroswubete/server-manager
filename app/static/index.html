@@ -844,6 +844,107 @@
             </table>
           </div>
         </div>
+
+        <!-- SERVER LOG VIEWER -->
+        <div class="bg-white rounded-xl shadow-sm overflow-hidden mt-6">
+          <!-- Header + controls -->
+          <div class="px-4 md:px-6 py-4 border-b border-gray-200">
+            <div class="flex items-center gap-2 mb-4">
+              <span class="text-lg">🖥️</span>
+              <h3 class="font-semibold text-gray-800">Server Logs</h3>
+              <span class="text-xs text-gray-400 font-mono">/var/log</span>
+            </div>
+            <div class="flex flex-wrap gap-2 items-center">
+              <!-- Source -->
+              <select x-model="serverLogSource" class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="syslog">📋 Syslog (general)</option>
+                <option value="auth">🔐 Auth / SSH</option>
+                <option value="kern">⚙️ Kernel</option>
+                <option value="dmesg">🔧 Dmesg</option>
+              </select>
+              <!-- Lines -->
+              <select x-model="serverLogLines" class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-32">
+                <option value="50">50 lines</option>
+                <option value="100">100 lines</option>
+                <option value="200">200 lines</option>
+                <option value="500">500 lines</option>
+                <option value="live">🔴 Live</option>
+              </select>
+              <button @click="loadServerLogs()" :disabled="isServerLive" class="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                Load Logs
+              </button>
+              <button @click="stopServerLiveLog()" x-show="isServerLive" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5">
+                ■ Stop
+              </button>
+              <button @click="serverLogs=[]; serverLogSearch=''; serverLogFilter='all'" x-show="serverLogs.length>0 && !isServerLive" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg text-sm transition-colors">
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <!-- Search + filter bar -->
+          <div x-show="serverLogs.length>0 || isServerLive" class="px-4 md:px-6 py-3 border-b border-gray-200 bg-gray-50">
+            <div class="flex flex-wrap gap-3 items-center">
+              <div class="relative flex-1 min-w-[180px]">
+                <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/></svg>
+                <input x-model="serverLogSearch" type="text" placeholder="Search server logs..." class="w-full pl-9 pr-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"/>
+              </div>
+              <div class="flex flex-wrap gap-1.5 items-center">
+                <span class="text-xs text-gray-500 font-medium">Filter:</span>
+                <template x-for="f in [
+                  {k:'all',   label:'All',    cls:'bg-gray-200 text-gray-700'},
+                  {k:'error', label:'ERROR',  cls:'bg-red-100 text-red-700'},
+                  {k:'warn',  label:'WARN',   cls:'bg-yellow-100 text-yellow-700'},
+                  {k:'ssh',   label:'SSH',    cls:'bg-blue-100 text-blue-700'},
+                  {k:'auth',  label:'AUTH',   cls:'bg-purple-100 text-purple-700'},
+                  {k:'fail',  label:'FAILED', cls:'bg-orange-100 text-orange-700'}
+                ]" :key="f.k">
+                  <button
+                    @click="serverLogFilter=f.k"
+                    :class="serverLogFilter===f.k ? f.cls+' ring-2 ring-offset-1 ring-blue-400 font-bold' : f.cls"
+                    class="px-2.5 py-0.5 rounded-full text-xs font-medium transition-all"
+                    x-text="f.label">
+                  </button>
+                </template>
+              </div>
+              <span class="text-xs text-gray-400 ml-auto whitespace-nowrap" x-text="filteredServerLogsArr.length + ' / ' + serverLogs.length + ' lines'"></span>
+            </div>
+          </div>
+
+          <!-- States -->
+          <div x-show="serverLogsLoading" class="p-6 text-center text-gray-400 text-sm animate-pulse">Loading server logs...</div>
+          <div x-show="isServerLive && serverLogs.length===0" class="p-6 text-center text-gray-400 text-sm animate-pulse">Connecting to live stream...</div>
+          <div x-show="!serverLogsLoading && !isServerLive && serverLogs.length===0" class="p-6 text-center text-gray-400 text-sm">Select a log source and click Load Logs.</div>
+
+          <!-- Terminal -->
+          <div x-show="serverLogs.length>0 || isServerLive" class="bg-gray-900">
+            <div class="px-4 py-2 border-b border-gray-700 flex items-center justify-between gap-3">
+              <span class="text-green-400 text-xs font-mono" x-text="serverLogSource === 'syslog' ? '/var/log/syslog' : serverLogSource === 'auth' ? '/var/log/auth.log' : serverLogSource === 'kern' ? '/var/log/kern.log' : '/var/log/dmesg'"></span>
+              <div class="flex items-center gap-3 shrink-0">
+                <span x-show="isServerLive" class="flex items-center gap-1.5 text-xs font-semibold text-red-400 animate-pulse">
+                  <span class="w-2 h-2 rounded-full bg-red-400 inline-block"></span> LIVE
+                </span>
+                <span x-show="serverLogSearch || serverLogFilter!=='all'" class="text-yellow-400 text-xs font-mono" x-text="filteredServerLogsArr.length + ' match' + (filteredServerLogsArr.length===1?'':'es')"></span>
+              </div>
+            </div>
+            <div id="serverLogBox" class="p-4 overflow-y-auto overflow-x-auto font-mono text-xs space-y-0.5" style="height:55vh; min-height:300px;">
+              <template x-for="(line, idx) in filteredServerLogsArr" :key="idx">
+                <div class="whitespace-pre leading-5 py-px hover:bg-gray-800 px-1 rounded"
+                  :class="
+                    /error|crit|emerg|panic/i.test(line) ? 'text-red-400' :
+                    /warn|warning/i.test(line)           ? 'text-yellow-400' :
+                    /sshd|ssh\s/i.test(line)             ? 'text-blue-400' :
+                    /sudo|pam_|login/i.test(line)        ? 'text-purple-400' :
+                    /fail|denied|refused|invalid/i.test(line) ? 'text-orange-400' :
+                    'text-gray-300'
+                  "
+                  x-text="line">
+                </div>
+              </template>
+              <div x-show="serverLogs.length>0 && filteredServerLogsArr.length===0" class="text-gray-500 text-center py-8">No lines match the current filter.</div>
+            </div>
+          </div>
+        </div>
       </div>
 
     </div><!-- end page content -->
@@ -889,6 +990,15 @@ function app() {
     filteredContainersArr: [],
     containerLoading: {},
     containersRefreshing: false,
+    serverLogSource: 'syslog',
+    serverLogLines: '100',
+    serverLogs: [],
+    serverLogSearch: '',
+    serverLogFilter: 'all',
+    filteredServerLogsArr: [],
+    serverLogsLoading: false,
+    isServerLive: false,
+    serverLiveSource: null,
 
     async init() {
       if (this.token) {
@@ -904,7 +1014,10 @@ function app() {
       this.$watch('auditLogs',        () => this._applyAuditFilter());
       this.$watch('containerSearch',  () => this._applyContainerFilter());
       this.$watch('containerGroupBy', () => this._applyContainerFilter());
-      this.$watch('containers',       () => this._applyContainerFilter());
+      this.$watch('containers',         () => this._applyContainerFilter());
+      this.$watch('serverLogSearch',    () => this._applyServerLogFilter());
+      this.$watch('serverLogFilter',    () => this._applyServerLogFilter());
+      this.$watch('serverLogs',         () => this._applyServerLogFilter());
       this.$watch('theme', v => localStorage.setItem('sm_theme', v));
     },
 
@@ -1132,6 +1245,65 @@ function app() {
         this.liveSource = null;
       }
       this.isLive = false;
+    },
+
+    async loadServerLogs() {
+      this.stopServerLiveLog();
+      if (this.serverLogLines === 'live') {
+        this.startServerLiveLog();
+        return;
+      }
+      this.serverLogsLoading = true;
+      this.serverLogs = [];
+      const data = await this.api('GET', `/api/server-logs?source=${this.serverLogSource}&lines=${this.serverLogLines}`);
+      if (data && data.lines) this.serverLogs = data.lines;
+      if (data && data.error && !data.lines?.length) this.serverLogs = [`[ERROR] ${data.error}`];
+      this.serverLogsLoading = false;
+    },
+
+    startServerLiveLog() {
+      if (!this.token) return;
+      this.isServerLive = true;
+      this.serverLogs = [];
+      const url = `/api/server-logs/stream?source=${encodeURIComponent(this.serverLogSource)}&token=${encodeURIComponent(this.token)}`;
+      const es = new EventSource(url);
+      this.serverLiveSource = es;
+      es.onmessage = (e) => {
+        try {
+          const line = JSON.parse(e.data);
+          if (typeof line === 'string') {
+            this.serverLogs.push(line);
+            if (this.serverLogs.length > 2000) this.serverLogs.shift();
+            this.$nextTick(() => {
+              const el = document.getElementById('serverLogBox');
+              if (el) el.scrollTop = el.scrollHeight;
+            });
+          }
+        } catch(_) {}
+      };
+      es.onerror = () => { this.isServerLive = false; this.serverLiveSource = null; };
+    },
+
+    stopServerLiveLog() {
+      if (this.serverLiveSource) { this.serverLiveSource.close(); this.serverLiveSource = null; }
+      this.isServerLive = false;
+    },
+
+    _applyServerLogFilter() {
+      const KEYWORDS = {
+        error:  ['error','crit','emerg','alert','panic','fail'],
+        warn:   ['warn','warning'],
+        ssh:    ['sshd','ssh'],
+        auth:   ['sudo','su ','pam_','login','auth'],
+        fail:   ['fail','failed','invalid','denied','refused'],
+      };
+      const q = this.serverLogSearch.trim().toLowerCase();
+      this.filteredServerLogsArr = this.serverLogs.filter(l => {
+        const ll = l.toLowerCase();
+        const matchFilter = this.serverLogFilter === 'all' || (KEYWORDS[this.serverLogFilter]||[]).some(k => ll.includes(k));
+        const matchSearch = !q || ll.includes(q);
+        return matchFilter && matchSearch;
+      });
     }
   }
 }
