@@ -27,9 +27,14 @@ def _verify_token_query(token: str) -> bool:
 async def list_containers(_=Depends(get_current_admin)):
     try:
         client = docker.from_env()
-        return [{"name": c.name, "status": c.status,
-                 "image": c.image.tags[0] if c.image.tags else "unknown",
-                 "id": c.short_id} for c in client.containers.list(all=True)]
+        result = []
+        for c in client.containers.list(all=True):
+            try:
+                image = c.image.tags[0] if c.image.tags else "unknown"
+            except Exception:
+                image = "unknown"
+            result.append({"name": c.name, "status": c.status, "image": image, "id": c.short_id})
+        return result
     except Exception as e:
         return {"error": str(e)}
 
