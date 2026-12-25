@@ -1,6 +1,7 @@
 import json
 import logging
 import datetime
+import os
 import docker
 import psutil
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
@@ -9,6 +10,8 @@ from app.database import SessionLocal, TelegramUser, AuditLog, Setting
 from app.routers.ssh_keys import read_all_keys, write_all_keys, _parse_line
 
 logger = logging.getLogger(__name__)
+
+SERVER_URL = os.environ.get('SERVER_URL', '').rstrip('/')
 
 ROLE_HIERARCHY = ["viewer", "developer", "devops", "admin", "superadmin"]
 ROLE_EMOJI = {"superadmin": "👑", "admin": "🔑", "devops": "🛠", "developer": "💻", "viewer": "👁"}
@@ -114,7 +117,7 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         chat_id=sa.telegram_id,
                         text=(f"👤 *New user joined the bot:*\n{name} ({handle})\n"
                               f"Telegram ID: `{tg_user.id}`\n\nRole: *Viewer* (default)\n"
-                              f"Change at: http://188.245.10.197:2030"),
+                              f"Change at: {SERVER_URL or 'the dashboard'}"),
                         parse_mode="Markdown"
                     )
                 except Exception:

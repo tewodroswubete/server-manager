@@ -8,6 +8,7 @@ services:
     environment:
       - ADMIN_USER=${ADMIN_USER:-admin}
       - ADMIN_PASS=${ADMIN_PASS:-admin}
+      - SERVER_URL=${SERVER_URL:-}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - server_manager_data:/data

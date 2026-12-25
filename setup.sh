@@ -47,18 +47,21 @@ if [ -f ".env" ] && [ "$(docker inspect -f '{{.State.Status}}' server_manager 2>
     source .env
     if curl -sf "http://localhost:${PORT}/api/health" >/dev/null 2>&1; then
         SERVER_IP=$(get_server_ip)
+        SERVER_URL="http://${SERVER_IP}:${PORT}"
+        grep -v "^SERVER_URL=" .env > /tmp/.env_sm_tmp 2>/dev/null && mv /tmp/.env_sm_tmp .env
+        echo "SERVER_URL=${SERVER_URL}" >> .env
         echo -e "${GREEN}✓ Server Manager is already running!${NC}"
         echo ""
-        echo -e "  📊  Dashboard → ${BOLD}http://${SERVER_IP}:${PORT}${NC}"
+        echo -e "  📊  Dashboard → ${BOLD}${SERVER_URL}${NC}"
         echo -e "  🔑  Username  → ${BOLD}${ADMIN_USER}${NC}"
         echo ""
         read -p "$(echo -e "${CYAN}  Restart the service? [y/N]: ${NC}")" DO_RESTART
         if [[ "$DO_RESTART" =~ ^[Yy]$ ]]; then
             printf "  ${YELLOW}Restarting...${NC}"
-            docker compose restart >/dev/null 2>&1
+            docker compose up -d >/dev/null 2>&1
             echo -e "\r${GREEN}  ✓ Restarted successfully       ${NC}"
             echo ""
-            echo -e "  📊  ${BOLD}http://${SERVER_IP}:${PORT}${NC}"
+            echo -e "  📊  ${BOLD}${SERVER_URL}${NC}"
         fi
         echo ""
         exit 0
@@ -204,8 +207,14 @@ else
     echo -e "${GREEN}  ✓ Service is ready${NC}"
 fi
 
-# ── Get server IP ─────────────────────────────────────────────
+# ── Get server IP & persist URL ───────────────────────────────
 SERVER_IP=$(get_server_ip)
+SERVER_URL="http://${SERVER_IP}:${PORT}"
+# Write/update SERVER_URL in .env so the container knows its own address
+grep -v "^SERVER_URL=" .env > /tmp/.env_sm_tmp 2>/dev/null && mv /tmp/.env_sm_tmp .env
+echo "SERVER_URL=${SERVER_URL}" >> .env
+# Restart container to pick up the new env var (fast — image is already pulled)
+docker compose up -d >/dev/null 2>&1
 
 echo ""
 echo -e "${GREEN}${BOLD}╔════════════════════════════════════════╗${NC}"
