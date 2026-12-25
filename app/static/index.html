@@ -113,11 +113,73 @@
   /* Mobile overlay */
   .dark-app .bg-black.bg-opacity-60 { background: rgba(0,0,0,0.65) !important; }
 
-  /* Scrollbar */
+  /* Scrollbar (dark) */
   .dark-app ::-webkit-scrollbar { width: 5px; height: 5px; }
   .dark-app ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
   .dark-app ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 4px; }
   .dark-app ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.26); }
+
+  /* ── LIGHT THEME — main content only ───────────────────────── */
+  .dark-app .light-main { background: #f1f5f9; }
+  .dark-app .light-main .bg-white { background: #ffffff !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  .dark-app .light-main .shadow-sm { box-shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04) !important; }
+  .dark-app .light-main .border-b { border-bottom-color: #e5e7eb !important; }
+  .dark-app .light-main .border-t { border-top-color: #e5e7eb !important; }
+  .dark-app .light-main .border-gray-200 { border-color: #e5e7eb !important; }
+  .dark-app .light-main .border-gray-300 { border-color: #d1d5db !important; }
+  .dark-app .light-main .border-gray-100 { border-color: #f3f4f6 !important; }
+  .dark-app .light-main .divide-gray-100 > * + * { border-top-color: #f3f4f6 !important; }
+  .dark-app .light-main .text-gray-800 { color: #1f2937 !important; }
+  .dark-app .light-main .text-gray-700 { color: #374151 !important; }
+  .dark-app .light-main .text-gray-600 { color: #4b5563 !important; }
+  .dark-app .light-main .text-gray-500 { color: #6b7280 !important; }
+  .dark-app .light-main .text-gray-400 { color: #9ca3af !important; }
+  .dark-app .light-main .bg-gray-50 { background: #f9fafb !important; }
+  .dark-app .light-main .bg-gray-100 { background: #f3f4f6 !important; }
+  .dark-app .light-main .bg-gray-200 { background: #e5e7eb !important; }
+  .dark-app .light-main .bg-gray-300 { background: #d1d5db !important; }
+  .dark-app .light-main .hover\:bg-gray-50:hover  { background: #f9fafb !important; }
+  .dark-app .light-main .hover\:bg-gray-100:hover { background: #f3f4f6 !important; }
+  .dark-app .light-main .hover\:bg-gray-200:hover { background: #e5e7eb !important; }
+  .dark-app .light-main .last\:border-0:last-child { border-color: transparent !important; }
+  .dark-app .light-main input[type="text"],
+  .dark-app .light-main input[type="password"],
+  .dark-app .light-main input[type="number"],
+  .dark-app .light-main select { background: #ffffff !important; border-color: #d1d5db !important; color: #1f2937 !important; }
+  .dark-app .light-main input::placeholder { color: #9ca3af !important; }
+  .dark-app .light-main select option { background: #ffffff; color: #1f2937; }
+  .dark-app .light-main .bg-green-50  { background: #f0fdf4 !important; }
+  .dark-app .light-main .bg-green-100 { background: #dcfce7 !important; }
+  .dark-app .light-main .text-green-700 { color: #15803d !important; }
+  .dark-app .light-main .border-green-200 { border-color: #bbf7d0 !important; }
+  .dark-app .light-main .hover\:bg-green-200:hover { background: #bbf7d0 !important; }
+  .dark-app .light-main .bg-red-50  { background: #fef2f2 !important; }
+  .dark-app .light-main .bg-red-100 { background: #fee2e2 !important; }
+  .dark-app .light-main .text-red-700 { color: #b91c1c !important; }
+  .dark-app .light-main .text-red-600 { color: #dc2626 !important; }
+  .dark-app .light-main .border-red-200 { border-color: #fecaca !important; }
+  .dark-app .light-main .border-red-300 { border-color: #fca5a5 !important; }
+  .dark-app .light-main .hover\:bg-red-100:hover  { background: #fee2e2 !important; }
+  .dark-app .light-main .hover\:bg-red-200:hover  { background: #fecaca !important; }
+  .dark-app .light-main .bg-blue-50  { background: #eff6ff !important; }
+  .dark-app .light-main .bg-blue-100 { background: #dbeafe !important; }
+  .dark-app .light-main .text-blue-700 { color: #1d4ed8 !important; }
+  .dark-app .light-main .text-blue-600 { color: #2563eb !important; }
+  .dark-app .light-main .border-blue-300 { border-color: #93c5fd !important; }
+  .dark-app .light-main .hover\:text-blue-800:hover { color: #1e40af !important; }
+  .dark-app .light-main .hover\:bg-blue-200:hover { background: #bfdbfe !important; }
+  .dark-app .light-main .bg-purple-50 { background: #faf5ff !important; }
+  .dark-app .light-main .text-purple-700 { color: #7e22ce !important; }
+  .dark-app .light-main .border-purple-300 { border-color: #d8b4fe !important; }
+  .dark-app .light-main .bg-orange-50 { background: #fff7ed !important; }
+  .dark-app .light-main .text-orange-700 { color: #c2410c !important; }
+  .dark-app .light-main .border-orange-300 { border-color: #fdba74 !important; }
+  .dark-app .light-main .bg-yellow-100 { background: #fef9c3 !important; }
+  .dark-app .light-main .text-yellow-700 { color: #a16207 !important; }
+  .dark-app .light-main [class*="ring-offset"] { --tw-ring-offset-color: #ffffff !important; }
+  .dark-app .light-main ::-webkit-scrollbar-track { background: rgba(0,0,0,0.03); }
+  .dark-app .light-main ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.14); }
+  .dark-app .light-main ::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.26); }
 
   .nav-link {
     display: flex !important;
@@ -291,7 +353,7 @@
   </div>
 
   <!-- Main Content -->
-  <div class="flex-1 flex flex-col overflow-hidden min-w-0">
+  <div class="flex-1 flex flex-col overflow-hidden min-w-0" :class="theme==='light' ? 'light-main' : ''">
 
     <!-- Top Bar -->
     <div class="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between flex-shrink-0 shadow-sm">
@@ -310,6 +372,13 @@
         <!-- Bot dot mobile -->
         <span :class="botStatus ? 'bg-green-500' : 'bg-red-500'" class="sm:hidden w-2 h-2 rounded-full"></span>
         <span class="text-xs text-gray-400 hidden md:block">188.245.10.197</span>
+        <!-- Theme toggle -->
+        <button @click="theme = theme==='dark' ? 'light' : 'dark'"
+          class="p-2 rounded-lg transition-colors text-gray-500 hover:bg-gray-100"
+          :title="theme==='dark' ? 'Switch to Light' : 'Switch to Dark'">
+          <svg x-show="theme==='dark'" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707M17.657 17.657l-.707-.707M6.343 6.343l-.707-.707M12 7a5 5 0 100 10A5 5 0 0012 7z"/></svg>
+          <svg x-show="theme==='light'" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z"/></svg>
+        </button>
       </div>
     </div>
 
@@ -785,6 +854,7 @@
 function app() {
   return {
     token: localStorage.getItem('sm_token') || '',
+    theme: localStorage.getItem('sm_theme') || 'dark',
     page: 'dashboard',
     sidebarOpen: false,
     loginForm: { username: '', password: '' },
@@ -835,6 +905,7 @@ function app() {
       this.$watch('containerSearch',  () => this._applyContainerFilter());
       this.$watch('containerGroupBy', () => this._applyContainerFilter());
       this.$watch('containers',       () => this._applyContainerFilter());
+      this.$watch('theme', v => localStorage.setItem('sm_theme', v));
     },
 
     navigate(p) {
