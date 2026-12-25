@@ -114,37 +114,32 @@ echo ""
 # ════════════════════════════════════════════════════════════
 # STEP 2 — Build Docker image
 # ════════════════════════════════════════════════════════════
-IMAGE_ID=$(docker images -q server-manager-server-manager 2>/dev/null || docker images -q server_manager 2>/dev/null || true)
+DOCKER_IMAGE="tewodroswubet/server-manager:latest"
+IMAGE_ID=$(docker images -q "$DOCKER_IMAGE" 2>/dev/null || true)
 
 if [ -n "$IMAGE_ID" ]; then
-    echo -e "${GREEN}✓ Docker image already built — skipping build${NC}"
+    echo -e "${GREEN}✓ Docker image already pulled — skipping download${NC}"
 else
-    echo -e "${YELLOW}  Building Docker image...${NC}"
+    echo -e "${YELLOW}  Pulling image from Docker Hub...${NC}"
     echo ""
-
-    TOTAL=$(grep -cE "^(FROM|RUN|COPY|WORKDIR|EXPOSE)" Dockerfile 2>/dev/null || echo 7)
-    step=0
 
     while IFS= read -r line; do
-        if echo "$line" | grep -qE "^\#[0-9]+ \[[0-9]+/[0-9]+\]"; then
-            step=$(( step + 1 ))
-            pct=$(( step * 100 / TOTAL ))
-            [ $pct -gt 95 ] && pct=95
-            desc=$(echo "$line" | sed 's/^#[0-9]* //' | cut -c1-45)
-            progress_bar "$pct" "$desc"
-        elif echo "$line" | grep -qiE "^#[0-9]+ [0-9]+\.[0-9]+ (Collecting|Installing|Downloading)"; then
-            pkg=$(echo "$line" | grep -oiE "(Collecting|Installing|Downloading) [a-zA-Z0-9_-]+" | head -1)
-            printf "\r  ${YELLOW}[████████████████░░░░]  %s...          ${NC}" "$pkg"
-        elif echo "$line" | grep -qiE "^error|failed to|exit code"; then
-            echo ""
-            echo -e "${RED}  ✗ Build error: $line${NC}"
+        if echo "$line" | grep -qE "Pull complete|Already exists|Pulling from|Digest|Status"; then
+            printf "\r  ${YELLOW}%-60s${NC}" "$line"
         fi
-    done < <(docker compose build --progress=plain 2>&1)
+        if echo "$line" | grep -qE "^[a-f0-9]+: (Pulling|Waiting|Verifying|Download)"; then
+            id=$(echo "$line" | cut -d: -f1)
+            status=$(echo "$line" | cut -d' ' -f2-)
+            printf "\r  ${YELLOW}Layer %-12s %s${NC}          " "$id" "$status"
+        fi
+    done < <(docker pull "$DOCKER_IMAGE" 2>&1)
 
-    progress_bar 100 "Image ready"
     echo ""
-    echo -e "${GREEN}  ✓ Build complete${NC}"
+    echo -e "${GREEN}  ✓ Image downloaded${NC}"
 fi
+
+# Update docker-compose to use the Hub image instead of building
+sed -i "s|build: \.|image: ${DOCKER_IMAGE}|g" docker-compose.yml 2>/dev/null || true
 
 echo ""
 

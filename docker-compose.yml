@@ -1,6 +1,6 @@
 services:
   server-manager:
-    build: .
+    image: tewodroswubet/server-manager:latest
     container_name: server_manager
     restart: unless-stopped
     ports:
