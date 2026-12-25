@@ -318,9 +318,38 @@
       <!-- CONTAINERS -->
       <div x-show="page==='containers'">
         <div class="bg-white rounded-xl shadow-sm overflow-hidden">
-          <div class="px-4 md:px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-            <h3 class="font-semibold text-gray-800">All Containers</h3>
-            <button @click="loadContainers()" class="text-sm text-blue-600 hover:text-blue-800">↻ Refresh</button>
+          <div class="px-4 md:px-6 py-4 border-b border-gray-200">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-semibold text-gray-800">All Containers</h3>
+              <button @click="loadContainers()" :disabled="containersRefreshing" class="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed">
+                <svg x-show="containersRefreshing" class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+                </svg>
+                <span x-show="!containersRefreshing">↻</span>
+                <span x-text="containersRefreshing ? 'Refreshing...' : 'Refresh'"></span>
+              </button>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2 items-start sm:items-center">
+              <div class="relative flex-1 min-w-0 w-full sm:w-auto">
+                <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/></svg>
+                <input x-model="containerSearch" type="text" placeholder="Search by name, status, or image..." class="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"/>
+              </div>
+              <div class="flex gap-1.5 items-center shrink-0">
+                <span class="text-xs text-gray-500 font-medium">Group:</span>
+                <template x-for="g in [{k:'all',label:'All'},{k:'running',label:'Running'},{k:'stopped',label:'Stopped'}]" :key="g.k">
+                  <button
+                    @click="containerGroupBy=g.k"
+                    :class="containerGroupBy===g.k
+                      ? (g.k==='running' ? 'bg-green-100 text-green-700 ring-2 ring-offset-1 ring-green-400 font-bold' : g.k==='stopped' ? 'bg-red-100 text-red-700 ring-2 ring-offset-1 ring-red-400 font-bold' : 'bg-gray-200 text-gray-700 ring-2 ring-offset-1 ring-blue-400 font-bold')
+                      : 'bg-gray-100 text-gray-500 hover:bg-gray-200'"
+                    class="px-2.5 py-1 rounded-full text-xs font-medium transition-all"
+                    x-text="g.label">
+                  </button>
+                </template>
+                <span class="text-xs text-gray-400 ml-1" x-text="filteredContainersArr.length + '/' + containers.length"></span>
+              </div>
+            </div>
           </div>
           <div x-show="containerMsg" class="mx-4 md:mx-6 mt-4 p-3 rounded-lg text-sm font-medium"
                :class="containerMsgOk ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'"
@@ -337,7 +366,7 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-gray-100">
-                <template x-for="c in containers" :key="c.name">
+                <template x-for="c in filteredContainersArr" :key="c.name">
                   <tr class="hover:bg-gray-50 transition-colors">
                     <td class="px-4 md:px-6 py-3 text-sm font-semibold text-gray-800" x-text="c.name"></td>
                     <td class="px-4 md:px-6 py-3">
@@ -348,15 +377,27 @@
                     <td class="px-4 md:px-6 py-3 text-xs text-gray-400 font-mono hidden lg:table-cell" x-text="c.id"></td>
                     <td class="px-4 md:px-6 py-3">
                       <div class="flex flex-wrap gap-1.5">
-                        <button @click="containerAction(c.name,'start')" x-show="c.status!=='running'" class="text-xs bg-green-100 hover:bg-green-200 text-green-700 px-2.5 py-1.5 rounded-lg font-medium transition-colors">▶ Start</button>
-                        <button @click="containerAction(c.name,'stop')" x-show="c.status==='running'" class="text-xs bg-red-100 hover:bg-red-200 text-red-700 px-2.5 py-1.5 rounded-lg font-medium transition-colors">⏹ Stop</button>
-                        <button @click="containerAction(c.name,'restart')" class="text-xs bg-blue-100 hover:bg-blue-200 text-blue-700 px-2.5 py-1.5 rounded-lg font-medium transition-colors">🔄 Restart</button>
+                        <button @click="containerAction(c.name,'start')" x-show="c.status!=='running'" :disabled="!!containerLoading[c.name]" class="text-xs bg-green-100 hover:bg-green-200 text-green-700 px-2.5 py-1.5 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1">
+                          <svg x-show="containerLoading[c.name]==='start'" class="animate-spin w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path></svg>
+                          <span x-text="containerLoading[c.name]==='start' ? 'Starting...' : '▶ Start'"></span>
+                        </button>
+                        <button @click="containerAction(c.name,'stop')" x-show="c.status==='running'" :disabled="!!containerLoading[c.name]" class="text-xs bg-red-100 hover:bg-red-200 text-red-700 px-2.5 py-1.5 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1">
+                          <svg x-show="containerLoading[c.name]==='stop'" class="animate-spin w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path></svg>
+                          <span x-text="containerLoading[c.name]==='stop' ? 'Stopping...' : '⏹ Stop'"></span>
+                        </button>
+                        <button @click="containerAction(c.name,'restart')" :disabled="!!containerLoading[c.name]" class="text-xs bg-blue-100 hover:bg-blue-200 text-blue-700 px-2.5 py-1.5 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1">
+                          <svg x-show="containerLoading[c.name]==='restart'" class="animate-spin w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path></svg>
+                          <span x-text="containerLoading[c.name]==='restart' ? 'Restarting...' : '🔄 Restart'"></span>
+                        </button>
                       </div>
                     </td>
                   </tr>
                 </template>
                 <tr x-show="containers.length===0">
                   <td colspan="5" class="px-6 py-10 text-center text-gray-400 text-sm">No containers found.</td>
+                </tr>
+                <tr x-show="containers.length>0 && filteredContainersArr.length===0">
+                  <td colspan="5" class="px-6 py-10 text-center text-gray-400 text-sm">No containers match your search.</td>
                 </tr>
               </tbody>
             </table>
@@ -610,6 +651,11 @@ function app() {
     filteredUsersArr: [],
     auditSearch: '',
     filteredAuditArr: [],
+    containerSearch: '',
+    containerGroupBy: 'all',
+    filteredContainersArr: [],
+    containerLoading: {},
+    containersRefreshing: false,
 
     async init() {
       if (this.token) {
@@ -621,8 +667,11 @@ function app() {
       this.$watch('containerLogs',  () => this._applyLogFilter());
       this.$watch('userSearch',     () => this._applyUserFilter());
       this.$watch('users',          () => this._applyUserFilter());
-      this.$watch('auditSearch',    () => this._applyAuditFilter());
-      this.$watch('auditLogs',      () => this._applyAuditFilter());
+      this.$watch('auditSearch',      () => this._applyAuditFilter());
+      this.$watch('auditLogs',        () => this._applyAuditFilter());
+      this.$watch('containerSearch',  () => this._applyContainerFilter());
+      this.$watch('containerGroupBy', () => this._applyContainerFilter());
+      this.$watch('containers',       () => this._applyContainerFilter());
     },
 
     navigate(p) {
@@ -702,13 +751,19 @@ function app() {
     },
 
     async loadContainers() {
+      this.containersRefreshing = true;
       const data = await this.api('GET', '/api/containers');
       if (data && Array.isArray(data)) this.containers = data;
+      this.containersRefreshing = false;
     },
 
     async containerAction(name, action) {
       this.containerMsg = '';
+      this.containerLoading = { ...this.containerLoading, [name]: action };
       const data = await this.api('POST', `/api/containers/${name}/${action}`);
+      const updated = { ...this.containerLoading };
+      delete updated[name];
+      this.containerLoading = updated;
       if (data) {
         this.containerMsgOk = data.ok;
         this.containerMsg = data.ok ? `✅ ${name} ${action}ed successfully` : `❌ Error: ${data.error || 'Unknown error'}`;
@@ -795,6 +850,20 @@ function app() {
         (l.target||'').toLowerCase().includes(q) ||
         (l.details||'').toLowerCase().includes(q)
       );
+    },
+
+    _applyContainerFilter() {
+      const q = this.containerSearch.trim().toLowerCase();
+      this.filteredContainersArr = this.containers.filter(c => {
+        const matchSearch = !q ||
+          c.name.toLowerCase().includes(q) ||
+          c.status.toLowerCase().includes(q) ||
+          (c.image||'').toLowerCase().includes(q);
+        const matchGroup = this.containerGroupBy === 'all' ||
+          (this.containerGroupBy === 'running' && c.status === 'running') ||
+          (this.containerGroupBy === 'stopped' && c.status !== 'running');
+        return matchSearch && matchGroup;
+      });
     },
 
     startLiveLog() {
