@@ -6,6 +6,20 @@ cd "$SCRIPT_DIR"
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
 BLUE='\033[0;34m'; CYAN='\033[0;36m'; BOLD='\033[1m'; NC='\033[0m'
 
+# Returns IPv4 if available, else IPv6 in brackets for a valid URL host
+get_server_ip() {
+    local ip4
+    ip4=$(curl -s -4 --max-time 5 ifconfig.me 2>/dev/null || curl -s -4 --max-time 4 icanhazip.com 2>/dev/null)
+    if [ -n "$ip4" ]; then
+        echo "$ip4"
+        return
+    fi
+    local ip6
+    ip6=$(curl -s -6 --max-time 5 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
+    # Wrap IPv6 in brackets so the URL is valid: http://[::1]:2030
+    echo "[${ip6}]"
+}
+
 echo ""
 echo -e "${BOLD}${BLUE}╔════════════════════════════════════════╗${NC}"
 echo -e "${BOLD}${BLUE}║      🖥️  Server Manager — Setup         ║${NC}"
@@ -32,7 +46,7 @@ echo ""
 if [ -f ".env" ] && [ "$(docker inspect -f '{{.State.Status}}' server_manager 2>/dev/null)" = "running" ]; then
     source .env
     if curl -sf "http://localhost:${PORT}/api/health" >/dev/null 2>&1; then
-        SERVER_IP=$(curl -s --max-time 5 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
+        SERVER_IP=$(get_server_ip)
         echo -e "${GREEN}✓ Server Manager is already running!${NC}"
         echo ""
         echo -e "  📊  Dashboard → ${BOLD}http://${SERVER_IP}:${PORT}${NC}"
@@ -191,7 +205,7 @@ else
 fi
 
 # ── Get server IP ─────────────────────────────────────────────
-SERVER_IP=$(curl -s --max-time 5 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
+SERVER_IP=$(get_server_ip)
 
 echo ""
 echo -e "${GREEN}${BOLD}╔════════════════════════════════════════╗${NC}"
