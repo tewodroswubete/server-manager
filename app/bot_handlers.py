@@ -4,8 +4,9 @@ import datetime
 import docker
 import psutil
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
+from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ContextTypes
 from app.database import SessionLocal, TelegramUser, AuditLog, Setting
+from app.routers.ssh_keys import read_all_keys, write_all_keys, _parse_line
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +92,7 @@ def get_main_keyboard(role: str) -> InlineKeyboardMarkup:
             InlineKeyboardButton("👥 Users", callback_data="users_list"),
             InlineKeyboardButton("⚙️ Settings", callback_data="settings_menu")
         ])
+        buttons.append([InlineKeyboardButton("🔐 SSH Keys", callback_data="ssh_keys_list")])
     buttons.append([InlineKeyboardButton("🔔 My Alerts", callback_data="my_alerts")])
     return InlineKeyboardMarkup(buttons)
 
@@ -611,6 +613,171 @@ async def settings_restart_bot(update: Update, context: ContextTypes.DEFAULT_TYP
         parse_mode="Markdown"
     )
 
+# ─── SSH KEYS (superadmin only) ───────────────────────────────────────────────
+def _fmt_key_label(k: dict) -> str:
+    label = k.get("comment") or "(no label)"
+    ktype = k.get("type", "")
+    icon = "🟢" if k.get("enabled") else "🔴"
+    return f"{icon} {label} [{ktype}]"
+
+async def ssh_keys_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    db_user = get_or_create_user(update.effective_user)
+    if not has_permission(db_user.role, "superadmin"):
+        await query.answer("⛔ Superadmin only.", show_alert=True); return
+    keys = read_all_keys()
+    buttons = []
+    for k in keys:
+        buttons.append([InlineKeyboardButton(_fmt_key_label(k), callback_data=f"ssh_key_detail_{k['id']}")])
+    buttons.append([InlineKeyboardButton("➕ Add New Key", callback_data="ssh_key_add_start")])
+    buttons.append([InlineKeyboardButton("🔙 Main Menu", callback_data="main_menu")])
+    total = len(keys)
+    active = sum(1 for k in keys if k["enabled"])
+    await query.edit_message_text(
+        f"🔐 *SSH Authorized Keys*\n{total} key(s) — {active} active\n\nTap a key to manage:",
+        reply_markup=InlineKeyboardMarkup(buttons), parse_mode="Markdown"
+    )
+
+async def ssh_key_detail(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    db_user = get_or_create_user(update.effective_user)
+    if not has_permission(db_user.role, "superadmin"):
+        await query.answer("⛔ Superadmin only.", show_alert=True); return
+    key_id = query.data[len("ssh_key_detail_"):]
+    keys = read_all_keys()
+    k = next((x for x in keys if x["id"] == key_id), None)
+    if not k:
+        await query.edit_message_text("❌ Key not found."); return
+    status = "🟢 Active" if k["enabled"] else "🔴 Disabled"
+    text = (
+        f"🔐 *SSH Key Details*\n\n"
+        f"Label: *{k['comment'] or '(no label)'}*\n"
+        f"Type: `{k['type']}`\n"
+        f"Key: `{k['key_preview']}`\n"
+        f"Status: {status}"
+    )
+    toggle_label = "🔴 Block Access" if k["enabled"] else "🟢 Allow Access"
+    buttons = [
+        [InlineKeyboardButton(toggle_label, callback_data=f"ssh_key_toggle_{key_id}")],
+        [InlineKeyboardButton("🗑 Remove Key", callback_data=f"ssh_key_remove_ask_{key_id}")],
+        [InlineKeyboardButton("🔙 Back to Keys", callback_data="ssh_keys_list")],
+    ]
+    await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(buttons), parse_mode="Markdown")
+
+async def ssh_key_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    db_user = get_or_create_user(update.effective_user)
+    if not has_permission(db_user.role, "superadmin"):
+        await query.answer("⛔ Superadmin only.", show_alert=True); return
+    key_id = query.data[len("ssh_key_toggle_"):]
+    keys = read_all_keys()
+    for k in keys:
+        if k["id"] == key_id:
+            k["enabled"] = not k["enabled"]
+            new_state = k["enabled"]
+            break
+    else:
+        await query.answer("Key not found.", show_alert=True); return
+    write_all_keys(keys)
+    log_audit(db_user.telegram_id, db_user.username, "ssh_key_toggle", key_id,
+              f"{'enabled' if new_state else 'disabled'}")
+    await query.answer(f"Key {'enabled ✅' if new_state else 'disabled 🔴'}", show_alert=True)
+    query.data = f"ssh_key_detail_{key_id}"
+    await ssh_key_detail(update, context)
+
+async def ssh_key_remove_ask(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    db_user = get_or_create_user(update.effective_user)
+    if not has_permission(db_user.role, "superadmin"):
+        await query.answer("⛔ Superadmin only.", show_alert=True); return
+    key_id = query.data[len("ssh_key_remove_ask_"):]
+    keys = read_all_keys()
+    k = next((x for x in keys if x["id"] == key_id), None)
+    label = k["comment"] or k["key_preview"] if k else key_id
+    buttons = [[
+        InlineKeyboardButton("✅ Yes, Remove", callback_data=f"ssh_key_remove_confirm_{key_id}"),
+        InlineKeyboardButton("❌ Cancel", callback_data=f"ssh_key_detail_{key_id}")
+    ]]
+    await query.edit_message_text(
+        f"⚠️ Remove SSH key *{label}*?\nThe user will lose server access immediately.",
+        reply_markup=InlineKeyboardMarkup(buttons), parse_mode="Markdown"
+    )
+
+async def ssh_key_remove_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    db_user = get_or_create_user(update.effective_user)
+    if not has_permission(db_user.role, "superadmin"):
+        await query.answer("⛔ Superadmin only.", show_alert=True); return
+    key_id = query.data[len("ssh_key_remove_confirm_"):]
+    keys = read_all_keys()
+    new_keys = [k for k in keys if k["id"] != key_id]
+    write_all_keys(new_keys)
+    log_audit(db_user.telegram_id, db_user.username, "ssh_key_remove", key_id)
+    await query.answer("Key removed.", show_alert=True)
+    query.data = "ssh_keys_list"
+    await ssh_keys_list(update, context)
+
+async def ssh_key_add_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    db_user = get_or_create_user(update.effective_user)
+    if not has_permission(db_user.role, "superadmin"):
+        await query.answer("⛔ Superadmin only.", show_alert=True); return
+    context.user_data["awaiting_ssh_key"] = True
+    buttons = [[InlineKeyboardButton("❌ Cancel", callback_data="ssh_key_add_cancel")]]
+    await query.edit_message_text(
+        "🔐 *Add SSH Key*\n\nPlease send the full SSH public key as a text message.\n\n"
+        "_Example:_ `ssh-ed25519 AAAAC3Nza... user@host`",
+        reply_markup=InlineKeyboardMarkup(buttons), parse_mode="Markdown"
+    )
+
+async def ssh_key_add_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    context.user_data.pop("awaiting_ssh_key", None)
+    query.data = "ssh_keys_list"
+    await ssh_keys_list(update, context)
+
+async def handle_ssh_key_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.user_data.get("awaiting_ssh_key"):
+        return
+    db_user = get_or_create_user(update.effective_user)
+    if not has_permission(db_user.role, "superadmin"):
+        return
+    context.user_data.pop("awaiting_ssh_key", None)
+    raw = (update.message.text or "").strip()
+    p = _parse_line(raw)
+    if not p:
+        await update.message.reply_text(
+            "❌ Invalid SSH public key format.\n\nExpected: `ssh-ed25519 AAAA... comment`",
+            parse_mode="Markdown"
+        )
+        return
+    keys = read_all_keys()
+    if any(k["id"] == p["id"] for k in keys):
+        await update.message.reply_text("⚠️ This key already exists in authorized_keys.")
+        return
+    keys.append({
+        "id": p["id"],
+        "type": p["key_type"],
+        "comment": p["comment"],
+        "key_preview": p["key_b64"][:24] + "..." + p["key_b64"][-8:],
+        "full_key": p["full_key"],
+        "enabled": True,
+    })
+    write_all_keys(keys)
+    log_audit(db_user.telegram_id, db_user.username, "ssh_key_add", p["id"], p["comment"])
+    buttons = [[InlineKeyboardButton("🔐 Back to SSH Keys", callback_data="ssh_keys_list")]]
+    await update.message.reply_text(
+        f"✅ SSH key added successfully!\n\nType: `{p['key_type']}`\nLabel: `{p['comment'] or '(none)'}`",
+        reply_markup=InlineKeyboardMarkup(buttons), parse_mode="Markdown"
+    )
+
 # ─── HANDLER REGISTRATION ─────────────────────────────────────────────────────
 def setup_handlers(app: Application):
     app.add_handler(CommandHandler("start", cmd_start))
@@ -648,6 +815,16 @@ def setup_handlers(app: Application):
     app.add_handler(CallbackQueryHandler(settings_disk, pattern="^settings_disk$"))
     app.add_handler(CallbackQueryHandler(settings_set_threshold, pattern="^settings_set_"))
     app.add_handler(CallbackQueryHandler(settings_restart_bot, pattern="^settings_restart_bot$"))
+
+    # SSH Keys (superadmin)
+    app.add_handler(CallbackQueryHandler(ssh_keys_list, pattern="^ssh_keys_list$"))
+    app.add_handler(CallbackQueryHandler(ssh_key_detail, pattern="^ssh_key_detail_"))
+    app.add_handler(CallbackQueryHandler(ssh_key_toggle, pattern="^ssh_key_toggle_"))
+    app.add_handler(CallbackQueryHandler(ssh_key_remove_ask, pattern="^ssh_key_remove_ask_"))
+    app.add_handler(CallbackQueryHandler(ssh_key_remove_confirm, pattern="^ssh_key_remove_confirm_"))
+    app.add_handler(CallbackQueryHandler(ssh_key_add_start, pattern="^ssh_key_add_start$"))
+    app.add_handler(CallbackQueryHandler(ssh_key_add_cancel, pattern="^ssh_key_add_cancel$"))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_ssh_key_message))
 
 async def send_alert_to_all(bot, event_type: str, message: str):
     db = SessionLocal()
