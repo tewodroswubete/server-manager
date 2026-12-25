@@ -17,6 +17,108 @@
   .login-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 14px 36px rgba(99,102,241,0.55) !important; }
   .login-btn:active:not(:disabled) { transform: translateY(0); }
   .login-btn:disabled { opacity: 0.7; cursor: not-allowed; }
+
+  /* ── DARK GLASS DASHBOARD ───────────────────────────────────── */
+  body { background: linear-gradient(135deg,#0a0a18 0%,#15103a 45%,#0a1628 100%) !important; background-attachment: fixed !important; }
+
+  /* Sidebar */
+  .dark-app .bg-gray-900 { background: rgba(10,8,28,0.88) !important; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+  .dark-app .border-gray-700 { border-color: rgba(255,255,255,0.08) !important; }
+  .dark-app .nav-link:hover { background-color: rgba(255,255,255,0.08) !important; }
+  .dark-app .hover\:text-red-400:hover { color: rgb(248,113,113) !important; }
+  .dark-app .hover\:bg-gray-800:hover { background: rgba(255,255,255,0.06) !important; }
+
+  /* Cards + top bar: bg-white → glass */
+  .dark-app .bg-white { background: rgba(255,255,255,0.065) !important; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+  .dark-app .shadow-sm { box-shadow: 0 4px 28px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08) !important; }
+
+  /* Borders */
+  .dark-app .border-b { border-bottom-color: rgba(255,255,255,0.08) !important; }
+  .dark-app .border-t { border-top-color: rgba(255,255,255,0.08) !important; }
+  .dark-app .border-gray-200 { border-color: rgba(255,255,255,0.08) !important; }
+  .dark-app .border-gray-300 { border-color: rgba(255,255,255,0.12) !important; }
+  .dark-app .border-gray-100 { border-color: rgba(255,255,255,0.06) !important; }
+  .dark-app .divide-gray-100 > * + * { border-top-color: rgba(255,255,255,0.06) !important; }
+
+  /* Text */
+  .dark-app .text-gray-800 { color: rgba(255,255,255,0.92) !important; }
+  .dark-app .text-gray-700 { color: rgba(255,255,255,0.78) !important; }
+  .dark-app .text-gray-600 { color: rgba(255,255,255,0.62) !important; }
+  .dark-app .text-gray-500 { color: rgba(255,255,255,0.48) !important; }
+  .dark-app .text-gray-400 { color: rgba(255,255,255,0.36) !important; }
+
+  /* Surfaces */
+  .dark-app .bg-gray-50 { background: rgba(255,255,255,0.04) !important; }
+  .dark-app .bg-gray-100 { background: rgba(255,255,255,0.09) !important; }
+  .dark-app .bg-gray-200 { background: rgba(255,255,255,0.13) !important; }
+  .dark-app .bg-gray-300 { background: rgba(255,255,255,0.18) !important; }
+  .dark-app .hover\:bg-gray-50:hover { background: rgba(255,255,255,0.05) !important; }
+  .dark-app .hover\:bg-gray-100:hover { background: rgba(255,255,255,0.08) !important; }
+  .dark-app .hover\:bg-gray-200:hover { background: rgba(255,255,255,0.11) !important; }
+  .dark-app .last\:border-0:last-child { border-color: transparent !important; }
+
+  /* Inputs & selects */
+  .dark-app input[type="text"],
+  .dark-app input[type="password"],
+  .dark-app input[type="number"],
+  .dark-app select {
+    background: rgba(255,255,255,0.07) !important;
+    border-color: rgba(255,255,255,0.12) !important;
+    color: rgba(255,255,255,0.88) !important;
+  }
+  .dark-app input::placeholder { color: rgba(255,255,255,0.28) !important; }
+  .dark-app select option { background: #15103a; color: rgba(255,255,255,0.88); }
+
+  /* Green */
+  .dark-app .bg-green-50  { background: rgba(34,197,94,0.08)  !important; }
+  .dark-app .bg-green-100 { background: rgba(34,197,94,0.14)  !important; }
+  .dark-app .text-green-700 { color: rgb(74,222,128) !important; }
+  .dark-app .border-green-200 { border-color: rgba(34,197,94,0.3) !important; }
+  .dark-app .hover\:bg-green-200:hover { background: rgba(34,197,94,0.25) !important; }
+
+  /* Red */
+  .dark-app .bg-red-50  { background: rgba(239,68,68,0.08)  !important; }
+  .dark-app .bg-red-100 { background: rgba(239,68,68,0.14)  !important; }
+  .dark-app .text-red-700 { color: rgb(248,113,113) !important; }
+  .dark-app .text-red-600 { color: rgb(248,113,113) !important; }
+  .dark-app .border-red-200 { border-color: rgba(239,68,68,0.3) !important; }
+  .dark-app .border-red-300 { border-color: rgba(239,68,68,0.4) !important; }
+  .dark-app .hover\:bg-red-100:hover { background: rgba(239,68,68,0.18) !important; }
+  .dark-app .hover\:bg-red-200:hover { background: rgba(239,68,68,0.25) !important; }
+
+  /* Blue / Indigo */
+  .dark-app .bg-blue-50  { background: rgba(99,102,241,0.12)  !important; }
+  .dark-app .bg-blue-100 { background: rgba(99,102,241,0.14)  !important; }
+  .dark-app .text-blue-700 { color: rgb(129,140,248) !important; }
+  .dark-app .text-blue-600 { color: rgb(165,180,252) !important; }
+  .dark-app .border-blue-300 { border-color: rgba(99,102,241,0.4) !important; }
+  .dark-app .hover\:text-blue-800:hover { color: rgb(199,210,254) !important; }
+  .dark-app .hover\:bg-blue-200:hover { background: rgba(99,102,241,0.25) !important; }
+
+  /* Purple / Orange (role badges) */
+  .dark-app .bg-purple-50 { background: rgba(139,92,246,0.14) !important; }
+  .dark-app .text-purple-700 { color: rgb(192,132,252) !important; }
+  .dark-app .border-purple-300 { border-color: rgba(139,92,246,0.4) !important; }
+  .dark-app .bg-orange-50 { background: rgba(249,115,22,0.12) !important; }
+  .dark-app .text-orange-700 { color: rgb(251,146,60) !important; }
+  .dark-app .border-orange-300 { border-color: rgba(249,115,22,0.4) !important; }
+
+  /* Yellow (log filter chip) */
+  .dark-app .bg-yellow-100 { background: rgba(234,179,8,0.14) !important; }
+  .dark-app .text-yellow-700 { color: rgb(253,224,71) !important; }
+
+  /* Ring offset fix on dark (remove white gap) */
+  .dark-app [class*="ring-offset"] { --tw-ring-offset-color: transparent !important; }
+
+  /* Mobile overlay */
+  .dark-app .bg-black.bg-opacity-60 { background: rgba(0,0,0,0.65) !important; }
+
+  /* Scrollbar */
+  .dark-app ::-webkit-scrollbar { width: 5px; height: 5px; }
+  .dark-app ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+  .dark-app ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 4px; }
+  .dark-app ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.26); }
+
   .nav-link {
     display: flex !important;
     align-items: center;
@@ -47,7 +149,7 @@
   }
 </style>
 </head>
-<body class="bg-gray-100 min-h-screen" x-data="app()" x-init="init()" x-cloak>
+<body class="min-h-screen" x-data="app()" x-init="init()" x-cloak>
 
 <!-- LOGIN — outer div uses x-show (Alpine restores display:block, so flex lives on inner wrapper) -->
 <div x-show="!token" style="position:fixed;inset:0;z-index:100;overflow:hidden;background:linear-gradient(135deg,#0a0a18 0%,#15103a 45%,#0a1628 100%);">
@@ -128,7 +230,7 @@
 </div>
 
 <!-- MAIN APP -->
-<div x-show="token" class="flex h-screen overflow-hidden">
+<div x-show="token" class="flex h-screen overflow-hidden dark-app">
 
   <!-- Mobile overlay -->
   <div x-show="sidebarOpen" @click="sidebarOpen=false"
