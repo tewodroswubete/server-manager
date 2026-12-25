@@ -374,7 +374,7 @@
         </span>
         <!-- Bot dot mobile -->
         <span :class="botStatus ? 'bg-green-500' : 'bg-red-500'" class="sm:hidden w-2 h-2 rounded-full"></span>
-        <span class="text-xs text-gray-400 hidden md:block">188.245.10.197</span>
+        <span class="text-xs text-gray-400 hidden md:block" x-text="serverName || '—'"></span>
         <!-- Theme toggle -->
         <button @click="theme = theme==='dark' ? 'light' : 'dark'"
           class="p-2 rounded-lg transition-colors text-gray-500 hover:bg-gray-100"
