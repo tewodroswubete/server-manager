@@ -647,10 +647,11 @@ function app() {
       this.loginLoading = true;
       this.loginError = '';
       try {
-        const form = new URLSearchParams();
-        form.append('username', this.loginForm.username);
-        form.append('password', this.loginForm.password);
-        const r = await fetch('/api/auth/login', { method: 'POST', body: form });
+        const r = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: this.loginForm.username, password: this.loginForm.password })
+        });
         const data = await r.json();
         if (r.ok) {
           this.token = data.access_token;
