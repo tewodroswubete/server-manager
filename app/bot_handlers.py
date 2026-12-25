@@ -13,6 +13,9 @@ logger = logging.getLogger(__name__)
 
 SERVER_URL = os.environ.get('SERVER_URL', '').rstrip('/')
 
+def get_server_name() -> str:
+    return get_setting_val("server_name") or "Server Manager"
+
 ROLE_HIERARCHY = ["viewer", "developer", "devops", "admin", "superadmin"]
 ROLE_EMOJI = {"superadmin": "👑", "admin": "🔑", "devops": "🛠", "developer": "💻", "viewer": "👁"}
 
@@ -115,7 +118,8 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 try:
                     await context.bot.send_message(
                         chat_id=sa.telegram_id,
-                        text=(f"👤 *New user joined the bot:*\n{name} ({handle})\n"
+                        text=(f"🖥️ *{get_server_name()}* — New user joined\n\n"
+                              f"👤 {name} ({handle})\n"
                               f"Telegram ID: `{tg_user.id}`\n\nRole: *Viewer* (default)\n"
                               f"Change at: {SERVER_URL or 'the dashboard'}"),
                         parse_mode="Markdown"
@@ -127,7 +131,8 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     role = db_user.role
     emoji = ROLE_EMOJI.get(role, "👤")
-    text = (f"Welcome, *{tg_user.first_name or 'there'}*! {emoji}\n"
+    text = (f"🖥️ *{get_server_name()}*\n\n"
+            f"Welcome, *{tg_user.first_name or 'there'}*! {emoji}\n"
             f"Role: *{role.capitalize()}*\n\nWhat would you like to do?")
     await update.message.reply_text(text, reply_markup=get_main_keyboard(role), parse_mode="Markdown")
 
@@ -137,7 +142,8 @@ async def main_menu_back(update: Update, context: ContextTypes.DEFAULT_TYPE):
     db_user = get_or_create_user(update.effective_user)
     role = db_user.role
     emoji = ROLE_EMOJI.get(role, "👤")
-    text = (f"Welcome, *{update.effective_user.first_name or 'there'}*! {emoji}\n"
+    text = (f"🖥️ *{get_server_name()}*\n\n"
+            f"Welcome, *{update.effective_user.first_name or 'there'}*! {emoji}\n"
             f"Role: *{role.capitalize()}*\n\nWhat would you like to do?")
     await query.edit_message_text(text, reply_markup=get_main_keyboard(role), parse_mode="Markdown")
 
@@ -298,7 +304,7 @@ async def show_stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if c.status == "running": running += 1
             else: stopped += 1
     text = (
-        f"📊 *Server Stats*\n\n"
+        f"📊 *{get_server_name()} — Stats*\n\n"
         f"🖥 CPU:  `{cpu:.1f}%`\n"
         f"💾 RAM:  `{mem.percent:.1f}%` ({mem.used//1024**3}GB / {mem.total//1024**3}GB)\n"
         f"💽 Disk: `{disk.percent:.1f}%` used — {disk.free//1024**3}GB free\n\n"

@@ -77,7 +77,7 @@ def init_db():
         db.add(AdminUser(username=admin_user, hashed_password=pwd_context.hash(admin_pass), is_active=True))
     if not db.query(Server).filter_by(is_local=True).first():
         db.add(Server(name="Local", host="localhost", is_local=True, is_active=True))
-    for key in ["bot_token", "super_admin_telegram_id", "alert_cpu_threshold", "alert_mem_threshold", "alert_disk_threshold"]:
+    for key in ["bot_token", "super_admin_telegram_id", "alert_cpu_threshold", "alert_mem_threshold", "alert_disk_threshold", "server_name"]:
         if not db.query(Setting).filter_by(key=key).first():
             defaults = {"alert_cpu_threshold": "85", "alert_mem_threshold": "90", "alert_disk_threshold": "10"}
             db.add(Setting(key=key, value=defaults.get(key)))
