@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Server Manager</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+<style>
+  [x-cloak] { display: none !important; }
+  .nav-link {
+    display: flex !important;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    color: #ffffff !important;
+    cursor: pointer;
+    transition: background-color 0.15s;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .nav-link:hover { background-color: #374151; }
+  .nav-active { background-color: #2563eb !important; }
+  .sidebar-nav {
+    flex: 1;
+    padding: 12px;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px;
+    overflow-y: auto;
+  }
+  .stat-bar { transition: width 0.6s ease; }
+  @media (max-width: 1023px) {
+    .sidebar-overlay { display: block; }
+  }
+</style>
+</head>
+<body class="bg-gray-100 min-h-screen" x-data="app()" x-init="init()" x-cloak>
+
+<!-- LOGIN -->
+<div x-show="!token" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 to-gray-800 p-4">
+  <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-sm">
+    <div class="text-center mb-8">
+      <div class="text-5xl mb-3">🖥️</div>
+      <h1 class="text-2xl font-bold text-gray-800">Server Manager</h1>
+      <p class="text-gray-500 text-sm mt-1">DevOps Control Panel</p>
+    </div>
+    <form @submit.prevent="login()">
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-1">Username</label>
+        <input x-model="loginForm.username" type="text" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="admin" required/>
+      </div>
+      <div class="mb-6">
+        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+        <input x-model="loginForm.password" type="password" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="••••••••" required/>
+      </div>
+      <div x-show="loginError" class="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 rounded-lg text-sm" x-text="loginError"></div>
+      <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition-colors" :disabled="loginLoading">
+        <span x-show="!loginLoading">Sign In</span>
+        <span x-show="loginLoading">Signing in...</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div x-show="token" class="flex h-screen overflow-hidden">
+
+  <!-- Mobile overlay -->
+  <div x-show="sidebarOpen" @click="sidebarOpen=false"
+       class="fixed inset-0 bg-black bg-opacity-60 z-40 lg:hidden"
+       x-transition:enter="transition-opacity ease-out duration-200"
+       x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+       x-transition:leave="transition-opacity ease-in duration-200"
+       x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
+  </div>
+
+  <!-- Sidebar -->
+  <div :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
+       class="fixed lg:relative inset-y-0 left-0 z-50 w-64 bg-gray-900 flex flex-col flex-shrink-0 transition-transform duration-300 ease-in-out">
+
+    <!-- Logo -->
+    <div class="p-5 border-b border-gray-700 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="text-2xl">🖥️</div>
+        <div>
+          <div class="text-white font-bold text-sm leading-tight">Server Manager</div>
+          <div class="text-gray-400 text-xs">DevOps Panel</div>
+        </div>
+      </div>
+      <!-- Close btn mobile -->
+      <button @click="sidebarOpen=false" class="lg:hidden text-gray-400 hover:text-white p-1 rounded">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <!-- Nav -->
+    <nav class="sidebar-nav">
+      <a @click="navigate('dashboard')" :class="page==='dashboard' ? 'nav-link nav-active' : 'nav-link'">
+        <span class="text-lg">📊</span><span>Dashboard</span>
+      </a>
+      <a @click="navigate('users'); loadUsers()" :class="page==='users' ? 'nav-link nav-active' : 'nav-link'">
+        <span class="text-lg">👥</span><span>Users</span>
+      </a>
+      <a @click="navigate('containers'); loadContainers()" :class="page==='containers' ? 'nav-link nav-active' : 'nav-link'">
+        <span class="text-lg">📦</span><span>Containers</span>
+      </a>
+      <a @click="navigate('logs'); loadContainers()" :class="page==='logs' ? 'nav-link nav-active' : 'nav-link'">
+        <span class="text-lg">&#128196;</span><span>Logs</span>
+      </a>
+      <a @click="navigate('settings'); loadSettings()" :class="page==='settings' ? 'nav-link nav-active' : 'nav-link'">
+        <span class="text-lg">⚙️</span><span>Settings</span>
+      </a>
+      <a @click="navigate('audit'); loadAudit()" :class="page==='audit' ? 'nav-link nav-active' : 'nav-link'">
+        <span class="text-lg">📋</span><span>Audit Log</span>
+      </a>
+    </nav>
+
+    <!-- Logout -->
+    <div class="p-4 border-t border-gray-700">
+      <button @click="logout()" class="w-full flex items-center gap-2 px-4 py-2.5 text-gray-400 hover:text-red-400 hover:bg-gray-800 rounded-lg transition-colors text-sm">
+        <span>🚪</span><span>Logout</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="flex-1 flex flex-col overflow-hidden min-w-0">
+
+    <!-- Top Bar -->
+    <div class="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between flex-shrink-0 shadow-sm">
+      <div class="flex items-center gap-3">
+        <!-- Hamburger (mobile) -->
+        <button @click="sidebarOpen=true" class="lg:hidden p-2 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <h2 class="text-base font-semibold text-gray-800 capitalize" x-text="page === 'audit' ? 'Audit Log' : page"></h2>
+      </div>
+      <div class="flex items-center gap-2">
+        <span :class="botStatus ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'"
+              class="px-2 py-1 rounded-full text-xs font-medium hidden sm:inline-flex items-center gap-1">
+          <span x-text="botStatus ? '🤖 Bot Running' : '🤖 Bot Stopped'"></span>
+        </span>
+        <!-- Bot dot mobile -->
+        <span :class="botStatus ? 'bg-green-500' : 'bg-red-500'" class="sm:hidden w-2 h-2 rounded-full"></span>
+        <span class="text-xs text-gray-400 hidden md:block">188.245.10.197</span>
+      </div>
+    </div>
+
+    <!-- Page Content -->
+    <div class="flex-1 overflow-y-auto p-4 md:p-6">
+
+      <!-- DASHBOARD -->
+      <div x-show="page==='dashboard'">
+        <!-- Stat Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+          <!-- CPU -->
+          <div class="bg-white rounded-xl shadow-sm p-5">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-gray-500 text-sm font-medium">CPU Usage</span>
+              <span class="text-2xl">🖥️</span>
+            </div>
+            <div class="text-3xl font-bold text-gray-800 mb-2" x-text="stats.cpu !== undefined ? stats.cpu.toFixed(1)+'%' : '--'"></div>
+            <div class="bg-gray-100 rounded-full h-2">
+              <div class="bg-blue-500 h-2 rounded-full stat-bar" :style="`width:${stats.cpu||0}%`"></div>
+            </div>
+          </div>
+          <!-- Memory -->
+          <div class="bg-white rounded-xl shadow-sm p-5">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-gray-500 text-sm font-medium">Memory</span>
+              <span class="text-2xl">💾</span>
+            </div>
+            <div class="text-3xl font-bold text-gray-800 mb-2" x-text="stats.mem_percent !== undefined ? stats.mem_percent.toFixed(1)+'%' : '--'"></div>
+            <div class="bg-gray-100 rounded-full h-2 mb-1">
+              <div class="bg-purple-500 h-2 rounded-full stat-bar" :style="`width:${stats.mem_percent||0}%`"></div>
+            </div>
+            <div class="text-xs text-gray-400" x-text="stats.mem_used_gb ? `${stats.mem_used_gb}GB / ${stats.mem_total_gb}GB` : ''"></div>
+          </div>
+          <!-- Disk -->
+          <div class="bg-white rounded-xl shadow-sm p-5 sm:col-span-2 lg:col-span-1">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-gray-500 text-sm font-medium">Disk</span>
+              <span class="text-2xl">💽</span>
+            </div>
+            <div class="text-3xl font-bold text-gray-800 mb-2" x-text="stats.disk_percent !== undefined ? stats.disk_percent.toFixed(1)+'%' : '--'"></div>
+            <div class="bg-gray-100 rounded-full h-2 mb-1">
+              <div class="bg-green-500 h-2 rounded-full stat-bar" :style="`width:${stats.disk_percent||0}%`"></div>
+            </div>
+            <div class="text-xs text-gray-400" x-text="stats.disk_free_gb ? `${stats.disk_free_gb}GB free` : ''"></div>
+          </div>
+        </div>
+
+        <!-- Containers Grid -->
+        <div class="bg-white rounded-xl shadow-sm p-5 mb-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-semibold text-gray-800">Containers</h3>
+            <button @click="loadDashboard()" class="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1">
+              <span>↻</span><span>Refresh</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
+            <template x-for="c in containers" :key="c.name">
+              <div :class="c.status==='running' ? 'border-green-200 bg-green-50' : 'border-red-200 bg-red-50'"
+                   class="border rounded-lg p-3">
+                <div class="flex items-center gap-2 mb-1">
+                  <span x-text="c.status==='running' ? '🟢' : '🔴'" class="flex-shrink-0"></span>
+                  <span class="text-xs font-semibold text-gray-700 truncate" x-text="c.name"></span>
+                </div>
+                <div class="text-xs text-gray-400 truncate" x-text="c.image"></div>
+              </div>
+            </template>
+            <div x-show="containers.length===0" class="col-span-full text-gray-400 text-sm text-center py-4">No containers found.</div>
+          </div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="bg-white rounded-xl shadow-sm p-5">
+          <h3 class="font-semibold text-gray-800 mb-4">Recent Activity</h3>
+          <div class="space-y-2">
+            <template x-for="log in auditLogs.slice(0,5)" :key="log.id">
+              <div class="flex flex-wrap items-center gap-2 text-sm py-2 border-b border-gray-100 last:border-0">
+                <span class="text-gray-400 text-xs font-mono" x-text="log.timestamp.substring(0,16)"></span>
+                <span class="font-medium text-gray-700" x-text="'@'+(log.username||log.telegram_id)"></span>
+                <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-xs" x-text="log.action"></span>
+                <span class="text-gray-500 text-xs truncate" x-text="log.target||''"></span>
+              </div>
+            </template>
+            <div x-show="auditLogs.length===0" class="text-gray-400 text-sm py-4 text-center">No activity yet.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- USERS -->
+      <div x-show="page==='users'">
+        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+          <div class="px-4 md:px-6 py-4 border-b border-gray-200">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-semibold text-gray-800">Telegram Users</h3>
+              <div class="flex items-center gap-3">
+                <span class="text-sm text-gray-500" x-text="filteredUsersArr.length + ' / ' + users.length + ' users'"></span>
+                <button @click="loadUsers()" class="text-sm text-blue-600 hover:text-blue-800">↻ Refresh</button>
+              </div>
+            </div>
+            <div class="relative">
+              <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/></svg>
+              <input x-model="userSearch" type="text" placeholder="Search by name, username, ID or role..." class="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"/>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[700px]">
+              <thead class="bg-gray-50">
+                <tr>
+                  <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Telegram ID</th>
+                  <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Name</th>
+                  <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">@Username</th>
+                  <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Role</th>
+                  <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Active</th>
+                  <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Last Seen</th>
+                  <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                <template x-for="u in filteredUsersArr" :key="u.id">
+                  <tr class="hover:bg-gray-50 transition-colors">
+                    <td class="px-4 py-3 text-sm font-mono text-gray-500" x-text="u.telegram_id"></td>
+                    <td class="px-4 py-3 text-sm text-gray-800 font-medium" x-text="((u.first_name||'') + ' ' + (u.last_name||'')).trim() || '-'"></td>
+                    <td class="px-4 py-3 text-sm text-blue-600" x-text="u.username ? '@'+u.username : '-'"></td>
+                    <td class="px-4 py-3">
+                      <select x-model="u.role" class="text-xs border rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                        :class="{
+                          'bg-purple-50 text-purple-700 border-purple-300': u.role==='superadmin',
+                          'bg-red-50 text-red-700 border-red-300': u.role==='admin',
+                          'bg-orange-50 text-orange-700 border-orange-300': u.role==='devops',
+                          'bg-blue-50 text-blue-700 border-blue-300': u.role==='developer',
+                          'bg-gray-50 text-gray-700 border-gray-300': u.role==='viewer'
+                        }">
+                        <option value="superadmin">👑 Superadmin</option>
+                        <option value="admin">🔑 Admin</option>
+                        <option value="devops">🛠 DevOps</option>
+                        <option value="developer">💻 Developer</option>
+                        <option value="viewer">👁 Viewer</option>
+                      </select>
+                    </td>
+                    <td class="px-4 py-3">
+                      <button @click="u.is_active = !u.is_active"
+                        :class="u.is_active ? 'bg-green-500' : 'bg-gray-300'"
+                        class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors flex-shrink-0">
+                        <span :class="u.is_active ? 'translate-x-4' : 'translate-x-1'" class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform shadow"></span>
+                      </button>
+                    </td>
+                    <td class="px-4 py-3 text-xs text-gray-400 font-mono" x-text="u.last_seen ? u.last_seen.substring(0,16) : '-'"></td>
+                    <td class="px-4 py-3">
+                      <div class="flex gap-1.5">
+                        <button @click="saveUser(u)" class="text-xs bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg transition-colors font-medium">Save</button>
+                        <button @click="deleteUser(u)" class="text-xs bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-3 py-1.5 rounded-lg transition-colors">Del</button>
+                      </div>
+                    </td>
+                  </tr>
+                </template>
+                <tr x-show="users.length===0">
+                  <td colspan="7" class="px-4 py-10 text-center text-gray-400 text-sm">
+                    No Telegram users yet. Users appear here when they start the bot.
+                  </td>
+                </tr>
+                <tr x-show="users.length>0 && filteredUsersArr.length===0">
+                  <td colspan="7" class="px-4 py-10 text-center text-gray-400 text-sm">No users match your search.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONTAINERS -->
+      <div x-show="page==='containers'">
+        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+          <div class="px-4 md:px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+            <h3 class="font-semibold text-gray-800">All Containers</h3>
+            <button @click="loadContainers()" class="text-sm text-blue-600 hover:text-blue-800">↻ Refresh</button>
+          </div>
+          <div x-show="containerMsg" class="mx-4 md:mx-6 mt-4 p-3 rounded-lg text-sm font-medium"
+               :class="containerMsgOk ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'"
+               x-text="containerMsg"></div>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[600px]">
+              <thead class="bg-gray-50">
+                <tr>
+                  <th class="px-4 md:px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Name</th>
+                  <th class="px-4 md:px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</th>
+                  <th class="px-4 md:px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell">Image</th>
+                  <th class="px-4 md:px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden lg:table-cell">ID</th>
+                  <th class="px-4 md:px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                <template x-for="c in containers" :key="c.name">
+                  <tr class="hover:bg-gray-50 transition-colors">
+                    <td class="px-4 md:px-6 py-3 text-sm font-semibold text-gray-800" x-text="c.name"></td>
+                    <td class="px-4 md:px-6 py-3">
+                      <span :class="c.status==='running' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'"
+                            class="px-2.5 py-1 rounded-full text-xs font-semibold" x-text="c.status"></span>
+                    </td>
+                    <td class="px-4 md:px-6 py-3 text-xs text-gray-400 font-mono truncate max-w-[200px] hidden md:table-cell" x-text="c.image"></td>
+                    <td class="px-4 md:px-6 py-3 text-xs text-gray-400 font-mono hidden lg:table-cell" x-text="c.id"></td>
+                    <td class="px-4 md:px-6 py-3">
+                      <div class="flex flex-wrap gap-1.5">
+                        <button @click="containerAction(c.name,'start')" x-show="c.status!=='running'" class="text-xs bg-green-100 hover:bg-green-200 text-green-700 px-2.5 py-1.5 rounded-lg font-medium transition-colors">▶ Start</button>
+                        <button @click="containerAction(c.name,'stop')" x-show="c.status==='running'" class="text-xs bg-red-100 hover:bg-red-200 text-red-700 px-2.5 py-1.5 rounded-lg font-medium transition-colors">⏹ Stop</button>
+                        <button @click="containerAction(c.name,'restart')" class="text-xs bg-blue-100 hover:bg-blue-200 text-blue-700 px-2.5 py-1.5 rounded-lg font-medium transition-colors">🔄 Restart</button>
+                      </div>
+                    </td>
+                  </tr>
+                </template>
+                <tr x-show="containers.length===0">
+                  <td colspan="5" class="px-6 py-10 text-center text-gray-400 text-sm">No containers found.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div x-show="page==='settings'">
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <!-- Bot Config -->
+          <div class="bg-white rounded-xl shadow-sm p-5 md:p-6">
+            <div class="flex items-center justify-between mb-6">
+              <h3 class="font-semibold text-gray-800 text-base">Telegram Bot</h3>
+              <span :class="botStatus ? 'bg-green-100 text-green-700 border-green-200' : 'bg-red-100 text-red-700 border-red-200'"
+                    class="px-3 py-1 rounded-full text-xs font-semibold border">
+                <span x-text="botStatus ? '🟢 Running' : '🔴 Stopped'"></span>
+              </span>
+            </div>
+            <div class="mb-5">
+              <label class="block text-sm font-medium text-gray-700 mb-1.5">Bot Token</label>
+              <div class="flex gap-2">
+                <input x-model="settingsForm.bot_token" :type="showToken ? 'text' : 'password'"
+                  class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono min-w-0"
+                  placeholder="1234567890:ABC..."/>
+                <button @click="showToken=!showToken" class="px-3 py-2 border border-gray-300 rounded-lg text-sm hover:bg-gray-50 flex-shrink-0 transition-colors">
+                  <span x-text="showToken ? '🙈' : '👁'"></span>
+                </button>
+              </div>
+              <p class="text-xs text-gray-400 mt-1">Get from @BotFather on Telegram</p>
+            </div>
+            <div class="mb-6">
+              <label class="block text-sm font-medium text-gray-700 mb-1.5">Super Admin Telegram ID</label>
+              <input x-model="settingsForm.super_admin_telegram_id" type="text"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                placeholder="123456789"/>
+              <p class="text-xs text-gray-400 mt-1">Use @userinfobot on Telegram to find your numeric ID</p>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <button @click="saveSettings()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg text-sm transition-colors">
+                💾 Save Settings
+              </button>
+              <button @click="restartBot()" class="flex-1 bg-gray-700 hover:bg-gray-800 text-white font-medium py-2.5 rounded-lg text-sm transition-colors">
+                🔄 Restart Bot
+              </button>
+            </div>
+            <div x-show="settingsMsg" class="mt-3 p-3 rounded-lg text-sm font-medium"
+                 :class="settingsMsgOk ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'"
+                 x-text="settingsMsg"></div>
+          </div>
+
+          <!-- Alert Thresholds -->
+          <div class="bg-white rounded-xl shadow-sm p-5 md:p-6">
+            <h3 class="font-semibold text-gray-800 text-base mb-6">Alert Thresholds</h3>
+            <div class="mb-5">
+              <label class="block text-sm font-medium text-gray-700 mb-1.5">🖥️ CPU Alert (%)</label>
+              <input x-model="settingsForm.alert_cpu_threshold" type="number" min="1" max="100"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"/>
+              <p class="text-xs text-gray-400 mt-1">Alert when CPU exceeds this threshold</p>
+            </div>
+            <div class="mb-5">
+              <label class="block text-sm font-medium text-gray-700 mb-1.5">💾 Memory Alert (%)</label>
+              <input x-model="settingsForm.alert_mem_threshold" type="number" min="1" max="100"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"/>
+              <p class="text-xs text-gray-400 mt-1">Alert when RAM exceeds this threshold</p>
+            </div>
+            <div class="mb-6">
+              <label class="block text-sm font-medium text-gray-700 mb-1.5">💽 Disk Free Alert (%)</label>
+              <input x-model="settingsForm.alert_disk_threshold" type="number" min="1" max="100"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"/>
+              <p class="text-xs text-gray-400 mt-1">Alert when free disk drops below this threshold</p>
+            </div>
+            <button @click="saveSettings()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg text-sm transition-colors">
+              💾 Save Thresholds
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LOGS PAGE -->
+      <div x-show="page==='logs'">
+        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+          <!-- Controls row -->
+          <div class="px-4 md:px-6 py-4 border-b border-gray-200">
+            <h3 class="font-semibold text-gray-800 mb-3">Container Logs</h3>
+            <div class="flex flex-wrap gap-3 items-center">
+              <select x-model="selectedLogContainer" class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 flex-1 min-w-[200px]">
+                <option value="">-- Select container --</option>
+                <template x-for="c in containers" :key="c.name">
+                  <option :value="c.name" x-text="c.name"></option>
+                </template>
+              </select>
+              <select x-model="logLines" class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-36">
+                <option value="50">50 lines</option>
+                <option value="100">100 lines</option>
+                <option value="200">200 lines</option>
+                <option value="500">500 lines</option>
+                <option value="live">🔴 Live</option>
+              </select>
+              <button @click="loadContainerLogs()" :disabled="!selectedLogContainer || isLive" class="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                Load Logs
+              </button>
+              <button @click="stopLiveLog()" x-show="isLive" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5">
+                ■ Stop
+              </button>
+              <button @click="containerLogs=[]; logSearch=''; logLevelFilter='all'" x-show="containerLogs.length>0 && !isLive" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg text-sm transition-colors">
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <!-- Search + Filter bar (shown when logs loaded) -->
+          <div x-show="containerLogs.length>0 || isLive" class="px-4 md:px-6 py-3 border-b border-gray-200 bg-gray-50">
+            <div class="flex flex-wrap gap-3 items-center">
+              <!-- Search box -->
+              <div class="relative flex-1 min-w-[180px]">
+                <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/></svg>
+                <input x-model="logSearch" type="text" placeholder="Search logs..." class="w-full pl-9 pr-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"/>
+              </div>
+              <!-- Level filter chips -->
+              <div class="flex flex-wrap gap-1.5 items-center">
+                <span class="text-xs text-gray-500 font-medium">Filter:</span>
+                <template x-for="lvl in [{k:'all',label:'All',cls:'bg-gray-200 text-gray-700'},{k:'error',label:'ERROR',cls:'bg-red-100 text-red-700'},{k:'warn',label:'WARN',cls:'bg-yellow-100 text-yellow-700'},{k:'info',label:'INFO',cls:'bg-green-100 text-green-700'},{k:'debug',label:'DEBUG',cls:'bg-blue-100 text-blue-700'}]" :key="lvl.k">
+                  <button
+                    @click="logLevelFilter=lvl.k"
+                    :class="logLevelFilter===lvl.k ? lvl.cls + ' ring-2 ring-offset-1 ring-blue-400 font-bold' : lvl.cls"
+                    class="px-2.5 py-0.5 rounded-full text-xs font-medium transition-all"
+                    x-text="lvl.label">
+                  </button>
+                </template>
+              </div>
+              <!-- Match count -->
+              <span class="text-xs text-gray-400 ml-auto whitespace-nowrap" x-text="filteredLogsArr.length + ' / ' + containerLogs.length + ' lines'"></span>
+            </div>
+          </div>
+
+          <!-- States -->
+          <div x-show="logsLoading" class="p-6 text-center text-gray-400 text-sm">Loading logs...</div>
+          <div x-show="isLive && containerLogs.length===0" class="p-6 text-center text-gray-400 text-sm animate-pulse">Connecting to live stream...</div>
+          <div x-show="!logsLoading && !isLive && !selectedLogContainer" class="p-6 text-center text-gray-400 text-sm">Select a container above to view its logs.</div>
+          <div x-show="!logsLoading && !isLive && selectedLogContainer && containerLogs.length===0" class="p-6 text-center text-gray-400 text-sm">No log output found.</div>
+
+          <!-- Log output box -->
+          <div x-show="containerLogs.length>0 || isLive" class="bg-gray-900">
+            <div class="px-4 py-2 border-b border-gray-700 flex items-center justify-between gap-3">
+              <span class="text-green-400 text-xs font-mono truncate" x-text="selectedLogContainer"></span>
+              <div class="flex items-center gap-3 shrink-0">
+                <span x-show="isLive" class="flex items-center gap-1.5 text-xs font-semibold text-red-400 animate-pulse">
+                  <span class="w-2 h-2 rounded-full bg-red-400 inline-block"></span> LIVE
+                </span>
+                <span x-show="logSearch || logLevelFilter!=='all'" class="text-yellow-400 text-xs font-mono" x-text="filteredLogsArr.length + ' match' + (filteredLogsArr.length===1?'':'es')"></span>
+              </div>
+            </div>
+            <div id="liveLogBox" class="p-4 overflow-y-auto overflow-x-auto font-mono text-xs space-y-0.5" style="height:65vh; min-height:400px;">
+              <template x-for="(line, idx) in filteredLogsArr" :key="idx">
+                <div class="whitespace-pre leading-5 py-px hover:bg-gray-800 px-1 rounded"
+                     :class="line.includes('ERROR')||line.includes('CRITICAL') ? 'text-red-400' : line.includes('WARN') ? 'text-yellow-400' : line.includes('INFO') ? 'text-green-400' : line.includes('DEBUG') ? 'text-blue-400' : 'text-gray-300'"
+                     x-text="line"></div>
+              </template>
+              <div x-show="containerLogs.length>0 && filteredLogsArr.length===0" class="text-gray-500 text-center py-8">No lines match the current filter.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AUDIT LOG -->
+      <div x-show="page==='audit'">
+        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+          <div class="px-4 md:px-6 py-4 border-b border-gray-200">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-semibold text-gray-800">Audit Log</h3>
+              <div class="flex items-center gap-3">
+                <span class="text-sm text-gray-500" x-text="filteredAuditArr.length + ' / ' + auditLogs.length + ' entries'"></span>
+                <button @click="loadAudit()" class="text-sm text-blue-600 hover:text-blue-800">↻ Refresh</button>
+              </div>
+            </div>
+            <div class="relative">
+              <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/></svg>
+              <input x-model="auditSearch" type="text" placeholder="Search action, user, target or details..." class="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"/>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[500px]">
+              <thead class="bg-gray-50">
+                <tr>
+                  <th class="px-4 md:px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Time</th>
+                  <th class="px-4 md:px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">User</th>
+                  <th class="px-4 md:px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Action</th>
+                  <th class="px-4 md:px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Target</th>
+                  <th class="px-4 md:px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell">Details</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                <template x-for="log in filteredAuditArr" :key="log.id">
+                  <tr class="hover:bg-gray-50 transition-colors">
+                    <td class="px-4 md:px-6 py-3 text-xs text-gray-400 font-mono whitespace-nowrap" x-text="log.timestamp.substring(0,16)"></td>
+                    <td class="px-4 md:px-6 py-3 text-sm text-blue-600 font-medium" x-text="log.username ? '@'+log.username : log.telegram_id"></td>
+                    <td class="px-4 md:px-6 py-3">
+                      <span class="px-2.5 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-semibold" x-text="log.action"></span>
+                    </td>
+                    <td class="px-4 md:px-6 py-3 text-sm text-gray-700" x-text="log.target||'-'"></td>
+                    <td class="px-4 md:px-6 py-3 text-xs text-gray-400 hidden md:table-cell" x-text="log.details||'-'"></td>
+                  </tr>
+                </template>
+                <tr x-show="auditLogs.length===0">
+                  <td colspan="5" class="px-6 py-10 text-center text-gray-400 text-sm">No audit entries yet. Entries appear when containers are managed via bot or dashboard.</td>
+                </tr>
+                <tr x-show="auditLogs.length>0 && filteredAuditArr.length===0">
+                  <td colspan="5" class="px-6 py-10 text-center text-gray-400 text-sm">No entries match your search.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end page content -->
+  </div><!-- end main content -->
+</div><!-- end main app -->
+
+<script>
+function app() {
+  return {
+    token: localStorage.getItem('sm_token') || '',
+    page: 'dashboard',
+    sidebarOpen: false,
+    loginForm: { username: '', password: '' },
+    loginError: '',
+    loginLoading: false,
+    users: [],
+    containers: [],
+    stats: {},
+    auditLogs: [],
+    settingsForm: {},
+    settingsMsg: '',
+    settingsMsgOk: true,
+    containerMsg: '',
+    containerMsgOk: true,
+    botStatus: null,
+    showToken: false,
+    selectedLogContainer: '',
+    logLines: '100',
+    containerLogs: [],
+    logsLoading: false,
+    isLive: false,
+    liveSource: null,
+    logSearch: '',
+    logLevelFilter: 'all',
+    filteredLogsArr: [],
+    userSearch: '',
+    filteredUsersArr: [],
+    auditSearch: '',
+    filteredAuditArr: [],
+
+    async init() {
+      if (this.token) {
+        await this.loadDashboard();
+        await this.checkBotStatus();
+      }
+      this.$watch('logSearch',      () => this._applyLogFilter());
+      this.$watch('logLevelFilter', () => this._applyLogFilter());
+      this.$watch('containerLogs',  () => this._applyLogFilter());
+      this.$watch('userSearch',     () => this._applyUserFilter());
+      this.$watch('users',          () => this._applyUserFilter());
+      this.$watch('auditSearch',    () => this._applyAuditFilter());
+      this.$watch('auditLogs',      () => this._applyAuditFilter());
+    },
+
+    navigate(p) {
+      this.page = p;
+      this.sidebarOpen = false;
+    },
+
+    async api(method, path, body) {
+      try {
+        const opts = {
+          method,
+          headers: { 'Authorization': 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+        };
+        if (body) opts.body = JSON.stringify(body);
+        const r = await fetch(path, opts);
+        if (r.status === 401) { this.logout(); return null; }
+        return r.json();
+      } catch(e) { return null; }
+    },
+
+    async login() {
+      this.loginLoading = true;
+      this.loginError = '';
+      try {
+        const form = new URLSearchParams();
+        form.append('username', this.loginForm.username);
+        form.append('password', this.loginForm.password);
+        const r = await fetch('/api/auth/login', { method: 'POST', body: form });
+        const data = await r.json();
+        if (r.ok) {
+          this.token = data.access_token;
+          localStorage.setItem('sm_token', this.token);
+          await this.loadDashboard();
+          await this.checkBotStatus();
+        } else {
+          this.loginError = data.detail || 'Login failed';
+        }
+      } catch(e) { this.loginError = 'Connection error'; }
+      this.loginLoading = false;
+    },
+
+    logout() {
+      this.token = '';
+      localStorage.removeItem('sm_token');
+    },
+
+    async loadDashboard() {
+      const [s, c, a] = await Promise.all([
+        this.api('GET', '/api/stats'),
+        this.api('GET', '/api/containers'),
+        this.api('GET', '/api/audit?limit=10')
+      ]);
+      if (s && !s.error) this.stats = s;
+      if (c && Array.isArray(c)) this.containers = c;
+      if (a && Array.isArray(a)) this.auditLogs = a;
+    },
+
+    async loadUsers() {
+      const data = await this.api('GET', '/api/users');
+      if (data) this.users = data;
+    },
+
+    async saveUser(u) {
+      const r = await this.api('PUT', `/api/users/${u.id}`, { role: u.role, is_active: u.is_active });
+      if (r && r.ok) {
+        const row = u;
+        row._saved = true;
+        setTimeout(() => { row._saved = false; }, 2000);
+      }
+    },
+
+    async deleteUser(u) {
+      if (!confirm(`Delete user ${u.first_name || u.telegram_id}?`)) return;
+      await this.api('DELETE', `/api/users/${u.id}`);
+      this.users = this.users.filter(x => x.id !== u.id);
+    },
+
+    async loadContainers() {
+      const data = await this.api('GET', '/api/containers');
+      if (data && Array.isArray(data)) this.containers = data;
+    },
+
+    async containerAction(name, action) {
+      this.containerMsg = '';
+      const data = await this.api('POST', `/api/containers/${name}/${action}`);
+      if (data) {
+        this.containerMsgOk = data.ok;
+        this.containerMsg = data.ok ? `✅ ${name} ${action}ed successfully` : `❌ Error: ${data.error || 'Unknown error'}`;
+        await this.loadContainers();
+        setTimeout(() => this.containerMsg = '', 4000);
+      }
+    },
+
+    async loadSettings() {
+      const data = await this.api('GET', '/api/settings');
+      if (data) this.settingsForm = { ...data };
+    },
+
+    async saveSettings() {
+      const data = await this.api('PUT', '/api/settings', this.settingsForm);
+      this.settingsMsgOk = data && data.ok;
+      this.settingsMsg = data && data.ok ? '✅ Settings saved successfully' : '❌ Save failed';
+      setTimeout(() => this.settingsMsg = '', 3000);
+    },
+
+    async restartBot() {
+      const data = await this.api('POST', '/api/settings/restart-bot');
+      this.settingsMsgOk = data && data.ok;
+      this.settingsMsg = data && data.ok ? '🔄 Bot restarting...' : `❌ ${data && data.error || 'Failed'}`;
+      setTimeout(async () => { this.settingsMsg = ''; await this.checkBotStatus(); }, 3000);
+    },
+
+    async checkBotStatus() {
+      const data = await this.api('GET', '/api/settings/bot-status');
+      if (data !== null && data !== undefined) this.botStatus = data.running;
+    },
+
+    async loadAudit() {
+      const data = await this.api('GET', '/api/audit?limit=100');
+      if (data && Array.isArray(data)) this.auditLogs = data;
+    },
+
+    async loadContainerLogs() {
+      if (!this.selectedLogContainer) return;
+      this.stopLiveLog();
+      if (this.logLines === 'live') {
+        this.startLiveLog();
+        return;
+      }
+      this.logsLoading = true;
+      this.containerLogs = [];
+      const data = await this.api('GET', `/api/containers/${this.selectedLogContainer}/logs?lines=${this.logLines}`);
+      if (data && data.lines) {
+        this.containerLogs = data.lines;
+      }
+      this.logsLoading = false;
+    },
+
+    _applyLogFilter() {
+      let lines = this.containerLogs;
+      if (this.logLevelFilter !== 'all') {
+        const lf = this.logLevelFilter.toUpperCase();
+        lines = lines.filter(l => l.toUpperCase().includes(lf));
+      }
+      if (this.logSearch.trim()) {
+        const q = this.logSearch.trim().toLowerCase();
+        lines = lines.filter(l => l.toLowerCase().includes(q));
+      }
+      this.filteredLogsArr = lines;
+    },
+
+    _applyUserFilter() {
+      if (!this.userSearch.trim()) { this.filteredUsersArr = this.users; return; }
+      const q = this.userSearch.trim().toLowerCase();
+      this.filteredUsersArr = this.users.filter(u =>
+        ((u.first_name||'') + ' ' + (u.last_name||'')).toLowerCase().includes(q) ||
+        (u.username||'').toLowerCase().includes(q) ||
+        String(u.telegram_id).includes(q) ||
+        (u.role||'').toLowerCase().includes(q)
+      );
+    },
+
+    _applyAuditFilter() {
+      if (!this.auditSearch.trim()) { this.filteredAuditArr = this.auditLogs; return; }
+      const q = this.auditSearch.trim().toLowerCase();
+      this.filteredAuditArr = this.auditLogs.filter(l =>
+        (l.action||'').toLowerCase().includes(q) ||
+        (l.username||'').toLowerCase().includes(q) ||
+        (l.target||'').toLowerCase().includes(q) ||
+        (l.details||'').toLowerCase().includes(q)
+      );
+    },
+
+    startLiveLog() {
+      if (!this.selectedLogContainer || !this.token) return;
+      this.containerLogs = [];
+      this.isLive = true;
+      const url = `/api/containers/${encodeURIComponent(this.selectedLogContainer)}/logs/stream?token=${encodeURIComponent(this.token)}`;
+      const es = new EventSource(url);
+      this.liveSource = es;
+      es.onmessage = (e) => {
+        try {
+          const line = JSON.parse(e.data);
+          if (typeof line === 'string') {
+            this.containerLogs.push(line);
+            if (this.containerLogs.length > 2000) this.containerLogs.shift();
+            this.$nextTick(() => {
+              const el = document.getElementById('liveLogBox');
+              if (el) el.scrollTop = el.scrollHeight;
+            });
+          }
+        } catch(_) {}
+      };
+      es.onerror = () => {
+        this.isLive = false;
+        this.liveSource = null;
+      };
+    },
+
+    stopLiveLog() {
+      if (this.liveSource) {
+        this.liveSource.close();
+        this.liveSource = null;
+      }
+      this.isLive = false;
+    }
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+services:
+  server-manager:
+    build: .
+    container_name: server_manager
+    restart: unless-stopped
+    ports:
+      - "${PORT:-2030}:8000"
+    environment:
+      - ADMIN_USER=${ADMIN_USER:-admin}
+      - ADMIN_PASS=${ADMIN_PASS:-admin}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - server_manager_data:/data
+      - ./app/static:/app/app/static
+volumes:
+  server_manager_data:
