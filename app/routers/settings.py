@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.database import get_db, Setting
 from app.auth import get_current_admin
+from app.notify import fire_event
 
 router = APIRouter()
 
@@ -19,6 +20,7 @@ async def update_settings(data: dict, db: Session = Depends(get_db), _=Depends(g
         else:
             db.add(Setting(key=k, value=v))
     db.commit()
+    fire_event("settings_changed", "⚙️ *Settings Updated*\nDashboard settings were changed by the admin.")
     return {"ok": True}
 
 @router.post("/api/settings/restart-bot")

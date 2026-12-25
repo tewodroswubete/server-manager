@@ -315,17 +315,50 @@ async def show_stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(buttons), parse_mode="Markdown")
 
 # ─── ALERTS ───────────────────────────────────────────────────────────────────
+ALERT_GROUPS = [
+    ("📡 System Monitor", [
+        ("container_down",      "Container Down",       False),
+        ("container_up",        "Container Up",         False),
+        ("high_cpu",            "High CPU",             False),
+        ("high_mem",            "High Memory",          False),
+        ("low_disk",            "Low Disk Space",       False),
+    ]),
+    ("📦 Container Actions", [
+        ("container_started",   "Container Started",    False),
+        ("container_stopped",   "Container Stopped",    False),
+        ("container_restarted", "Container Restarted",  False),
+    ]),
+    ("🔐 Security & Admin", [
+        ("ssh_key_added",         "SSH Key Added",        True),
+        ("ssh_key_removed",       "SSH Key Removed",      True),
+        ("ssh_key_toggled",       "SSH Key Block/Unblock",True),
+        ("admin_login",           "Admin Login",          True),
+        ("admin_profile_changed", "Admin Profile Changed",True),
+        ("settings_changed",      "Settings Changed",     True),
+    ]),
+]
+
 async def my_alerts(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     db_user = get_or_create_user(update.effective_user)
-    all_events = ["container_down", "container_up", "high_cpu", "high_mem", "low_disk"]
+    is_superadmin = has_permission(db_user.role, "superadmin")
     subscribed = json.loads(db_user.notify_events or "[]")
     buttons = []
-    for ev in all_events:
-        is_on = ev in subscribed
-        label = f"{'✅' if is_on else '❌'} {ev.replace('_', ' ').title()}"
-        buttons.append([InlineKeyboardButton(label, callback_data=f"alert_toggle_{ev}")])
+    for group_label, events in ALERT_GROUPS:
+        group_btns = []
+        for ev, label, superadmin_only in events:
+            if superadmin_only and not is_superadmin:
+                continue
+            is_on = ev in subscribed
+            group_btns.append(InlineKeyboardButton(
+                f"{'✅' if is_on else '❌'} {label}",
+                callback_data=f"alert_toggle_{ev}"
+            ))
+        if group_btns:
+            buttons.append([InlineKeyboardButton(f"── {group_label} ──", callback_data="noop")])
+            for btn in group_btns:
+                buttons.append([btn])
     buttons.append([InlineKeyboardButton("🔙 Main Menu", callback_data="main_menu")])
     text = "🔔 *Notification Settings*\nTap to toggle each alert:"
     await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(buttons), parse_mode="Markdown")
@@ -333,7 +366,6 @@ async def my_alerts(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def alert_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    db_user = get_or_create_user(update.effective_user)
     event = query.data[len("alert_toggle_"):]
     db = SessionLocal()
     try:
@@ -347,18 +379,7 @@ async def alert_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE):
         db.commit()
     finally:
         db.close()
-    # Re-render the alerts menu with updated state
-    db_user = get_or_create_user(update.effective_user)
-    all_events = ["container_down", "container_up", "high_cpu", "high_mem", "low_disk"]
-    subscribed = json.loads(db_user.notify_events or "[]")
-    buttons = []
-    for ev in all_events:
-        is_on = ev in subscribed
-        label = f"{'✅' if is_on else '❌'} {ev.replace('_', ' ').title()}"
-        buttons.append([InlineKeyboardButton(label, callback_data=f"alert_toggle_{ev}")])
-    buttons.append([InlineKeyboardButton("🔙 Main Menu", callback_data="main_menu")])
-    await query.edit_message_text("🔔 *Notification Settings*\nTap to toggle each alert:",
-                                  reply_markup=InlineKeyboardMarkup(buttons), parse_mode="Markdown")
+    await my_alerts(update, context)
 
 # ─── USERS (superadmin only) ──────────────────────────────────────────────────
 async def users_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -824,6 +845,9 @@ def setup_handlers(app: Application):
     app.add_handler(CallbackQueryHandler(settings_disk, pattern="^settings_disk$"))
     app.add_handler(CallbackQueryHandler(settings_set_threshold, pattern="^settings_set_"))
     app.add_handler(CallbackQueryHandler(settings_restart_bot, pattern="^settings_restart_bot$"))
+
+    # Noop (section headers in alerts)
+    app.add_handler(CallbackQueryHandler(lambda u, c: u.callback_query.answer(), pattern="^noop$"))
 
     # SSH Keys (superadmin)
     app.add_handler(CallbackQueryHandler(ssh_keys_list, pattern="^ssh_keys_list$"))

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from app.auth import get_current_admin
+from app.notify import fire_event
 import hashlib, os, re, tempfile
 
 router = APIRouter()
@@ -121,15 +122,20 @@ async def add_ssh_key(body: AddKeyRequest, _=Depends(get_current_admin)):
         "enabled": True,
     })
     write_all_keys(keys)
+    label = comment or p["key_type"]
+    fire_event("ssh_key_added", f"🔑 *SSH Key Added*\nLabel: `{label}`\nType: `{p['key_type']}`")
     return {"success": True, "id": p["id"]}
 
 @router.delete("/api/ssh-keys/{key_id}")
 async def delete_ssh_key(key_id: str, _=Depends(get_current_admin)):
     keys = read_all_keys()
+    removed = next((k for k in keys if k["id"] == key_id), None)
     new_keys = [k for k in keys if k["id"] != key_id]
     if len(new_keys) == len(keys):
         raise HTTPException(404, "Key not found")
     write_all_keys(new_keys)
+    label = removed["comment"] or removed["type"] if removed else key_id
+    fire_event("ssh_key_removed", f"🗑 *SSH Key Removed*\nLabel: `{label}`")
     return {"success": True}
 
 @router.patch("/api/ssh-keys/{key_id}/toggle")
@@ -137,13 +143,18 @@ async def toggle_ssh_key(key_id: str, _=Depends(get_current_admin)):
     keys = read_all_keys()
     found = False
     new_state = None
+    toggled_key = None
     for k in keys:
         if k["id"] == key_id:
             k["enabled"] = not k["enabled"]
             new_state = k["enabled"]
+            toggled_key = k
             found = True
             break
     if not found:
         raise HTTPException(404, "Key not found")
     write_all_keys(keys)
+    label = toggled_key["comment"] or toggled_key["type"] if toggled_key else key_id
+    status = "✅ Unblocked" if new_state else "🔴 Blocked"
+    fire_event("ssh_key_toggled", f"🔐 *SSH Key {status}*\nLabel: `{label}`")
     return {"success": True, "enabled": new_state}

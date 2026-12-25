@@ -4,6 +4,7 @@ from pydantic import BaseModel
 from typing import Optional
 from app.database import get_db, AdminUser, pwd_context
 from app.auth import verify_password, create_access_token, get_current_admin
+from app.notify import fire_event
 
 router = APIRouter()
 
@@ -22,6 +23,7 @@ async def login(data: LoginRequest, db: Session = Depends(get_db)):
     if not user or not verify_password(data.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     token = create_access_token({"sub": user.username})
+    fire_event("admin_login", f"🔐 *Admin Login*\nUser `{user.username}` logged into the dashboard.")
     return {"access_token": token, "token_type": "bearer"}
 
 @router.get("/api/auth/me")
@@ -47,5 +49,9 @@ async def update_profile(data: ProfileRequest, db: Session = Depends(get_db), cu
         current_user.hashed_password = pwd_context.hash(data.new_password)
 
     db.commit()
+    changes = []
+    if username_changed: changes.append("username")
+    if data.new_password: changes.append("password")
+    fire_event("admin_profile_changed", f"👤 *Admin Profile Changed*\nUpdated: {', '.join(changes)}")
     new_token = create_access_token({"sub": current_user.username}) if username_changed else None
     return {"ok": True, "username_changed": username_changed, "new_token": new_token}

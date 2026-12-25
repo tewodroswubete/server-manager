@@ -3,6 +3,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from app.auth import get_current_admin, SECRET_KEY, ALGORITHM
 from app.database import get_db, AuditLog
+from app.notify import fire_event
 from jose import JWTError, jwt
 import docker, psutil, datetime, asyncio, threading, json
 
@@ -117,6 +118,7 @@ async def start_container(name: str, db: Session = Depends(get_db), _=Depends(ge
     try:
         docker.from_env().containers.get(name).start()
         _write_audit(db, "start_container", name)
+        fire_event("container_started", f"▶️ *Container Started*\n`{name}` was started manually.")
         return {"ok": True}
     except Exception as e:
         return {"ok": False, "error": str(e)}
@@ -126,6 +128,7 @@ async def stop_container(name: str, db: Session = Depends(get_db), _=Depends(get
     try:
         docker.from_env().containers.get(name).stop()
         _write_audit(db, "stop_container", name)
+        fire_event("container_stopped", f"⏹ *Container Stopped*\n`{name}` was stopped manually.")
         return {"ok": True}
     except Exception as e:
         return {"ok": False, "error": str(e)}
@@ -135,6 +138,7 @@ async def restart_container(name: str, db: Session = Depends(get_db), _=Depends(
     try:
         docker.from_env().containers.get(name).restart()
         _write_audit(db, "restart_container", name)
+        fire_event("container_restarted", f"🔄 *Container Restarted*\n`{name}` was restarted manually.")
         return {"ok": True}
     except Exception as e:
         return {"ok": False, "error": str(e)}
